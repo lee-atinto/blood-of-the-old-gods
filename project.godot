@@ -1,0 +1,53 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Blood of the Old Gods"
+config/features=PackedStringArray("4.6", "Mobile")
+
+[display]
+
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[file_customization]
+
+folder_colors={
+"res://scenes/characters/epic/": "purple",
+"res://scenes/characters/legendary/": "yellow",
+"res://scenes/characters/mythic/": "red",
+"res://scripts/characters/epic/": "purple",
+"res://scripts/characters/legendary/": "yellow",
+"res://scripts/characters/mythic/": "red",
+"res://sprites/characters/epic/": "purple",
+"res://sprites/characters/legendary/": "yellow",
+"res://sprites/characters/mythic/": "red",
+"res://sprites/companion/epic/": "purple",
+"res://sprites/companion/legendary/": "yellow",
+"res://sprites/companion/mythic/": "red",
+"res://sprites/pets/epic/": "purple",
+"res://sprites/pets/legendary/": "yellow",
+"res://sprites/pets/mythic/": "red"
+}
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+rendering_device/driver.windows="d3d12"
+renderer/rendering_method="mobile"
