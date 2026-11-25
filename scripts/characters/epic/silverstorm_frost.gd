@@ -375,6 +375,8 @@ func _finish_action_to_locomotion() -> void:
 	if anim:
 		anim.speed_scale = maxf(0.1, locomotion_anim_speed_scale)
 	if move_input.length() > 0.05:
+		# Kapag may run animation na:
+		# _play_locomotion("run" if move_input.length() >= run_threshold else "walk")
 		_play_locomotion("walk")
 	else:
 		_play_locomotion("idle")
@@ -387,11 +389,16 @@ func _on_action_recovery_timeout() -> void:
 func _physics_process(delta: float) -> void:
 	move_input = _get_move_input()
 
+	if is_acting or _holding_last_frame:
+		# Tapusin muna nang buo ang skill/action animation (naka-action_anim_speed_scale)
+		# bago bumalik sa walk, idle, o run.
+		if anim:
+			anim.speed_scale = maxf(0.1, action_anim_speed_scale)
+		velocity = velocity.move_toward(Vector2.ZERO, walk_speed * 12.0 * delta)
+		move_and_slide()
+		return
+
 	if move_input.length() > 0.05:
-		_cancel_last_frame_hold()
-		if _action_recovery_timer and not _action_recovery_timer.is_stopped():
-			_action_recovery_timer.stop()
-		is_acting = false
 		_update_facing(move_input)
 
 		# Kapag nagdagdag ka na ng silverstorm_frost_run_<dir> sa SpriteFrames:
@@ -404,11 +411,8 @@ func _physics_process(delta: float) -> void:
 		velocity = move_input.normalized() * walk_speed
 		_play_locomotion("walk")
 	else:
-		if is_acting or _holding_last_frame:
-			velocity = velocity.move_toward(Vector2.ZERO, walk_speed * 12.0 * delta)
-		else:
-			velocity = Vector2.ZERO
-			_play_locomotion("idle")
+		velocity = Vector2.ZERO
+		_play_locomotion("idle")
 
 	move_and_slide()
 
@@ -435,7 +439,7 @@ func _get_facing_vector() -> Vector2:
 
 
 func _play_locomotion(state: String) -> void:
-	if _holding_last_frame:
+	if is_acting or _holding_last_frame:
 		return
 	if not anim or not anim.sprite_frames:
 		return
@@ -448,12 +452,14 @@ func _play_locomotion(state: String) -> void:
 
 
 func trigger_normal_attack() -> void:
+	if is_acting:
+		return
 	var scaled_dmg := normal_attack_damage * get_attack_multiplier()
 	_start_action("normal_attack", "vfx_normal_attack", normal_attack_range, scaled_dmg, {}, -1.0, 1.0, normal_attack_range)
 
 
 func trigger_skill_1() -> void:
-	if not is_skill_ready(1):
+	if is_acting or not is_skill_ready(1):
 		return
 	var triggered := _start_action("skill_1", "vfx_skill_1", skill_1_range, 0.0, {}, -1.0, 1.0, 0.0, false)
 	if triggered or not anim or not anim.sprite_frames:
@@ -463,7 +469,7 @@ func trigger_skill_1() -> void:
 
 
 func trigger_skill_2() -> void:
-	if not is_skill_ready(2):
+	if is_acting or not is_skill_ready(2):
 		return
 	var triggered := _start_action("skill_2", "vfx_skill_2", skill_2_range, 0.0, {}, -1.0, skill_2_vfx_scale, 0.0, false)
 	if triggered or not anim or not anim.sprite_frames:
@@ -473,7 +479,7 @@ func trigger_skill_2() -> void:
 
 
 func trigger_skill_3() -> void:
-	if not is_skill_ready(3):
+	if is_acting or not is_skill_ready(3):
 		return
 	var triggered := _start_action("skill_3", "vfx_skill_3", skill_3_range, 0.0, {}, -1.0, skill_3_vfx_scale, skill_3_range, false)
 	if triggered or not anim or not anim.sprite_frames:
@@ -484,7 +490,7 @@ func trigger_skill_3() -> void:
 
 
 func trigger_skill_4() -> void:
-	if not is_skill_ready(4):
+	if is_acting or not is_skill_ready(4):
 		return
 	var scaled_area_dmg := skill_4_damage * get_attack_multiplier()
 	var triggered := _start_action(

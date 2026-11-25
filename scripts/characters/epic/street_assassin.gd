@@ -29,7 +29,7 @@ signal skill_cooldown_updated(skill_index: int, remaining: float, duration: floa
 
 @export_group("Action Damages & Durations")
 @export var normal_attack_damage := 25.0
-@export var normal_attack_last_frame_hold := 15.0
+@export var normal_attack_last_frame_hold := 0.0
 @export var skill_1_blind_duration := 20.0
 @export var skill_1_vfx_stay_duration := 5.0
 @export var skill_1_vfx_scale := 2.25
@@ -288,6 +288,8 @@ func _finish_action_to_locomotion() -> void:
 	if anim:
 		anim.speed_scale = maxf(0.1, locomotion_anim_speed_scale)
 	if move_input.length() > 0.05:
+		# Kapag may run animation na:
+		# _play_locomotion("run" if move_input.length() >= run_threshold else "walk")
 		_play_locomotion("walk")
 	else:
 		_play_locomotion("idle")
@@ -300,13 +302,14 @@ func _on_action_recovery_timeout() -> void:
 func _physics_process(delta: float) -> void:
 	move_input = _get_move_input()
 
+	if is_acting or _holding_last_frame:
+		if anim:
+			anim.speed_scale = maxf(0.1, action_anim_speed_scale)
+		velocity = velocity.move_toward(Vector2.ZERO, walk_speed * 12.0 * delta)
+		move_and_slide()
+		return
+
 	if move_input.length() > 0.05:
-		# Kapag may movement input, agad na ibalik ang galaw at locomotion animation (2.0 speed_scale)
-		# para hindi ma-stuck ang character habang naglalakad.
-		_cancel_last_frame_hold()
-		if _action_recovery_timer and not _action_recovery_timer.is_stopped():
-			_action_recovery_timer.stop()
-		is_acting = false
 		_update_facing(move_input)
 
 		# Wala pang "run" animation ang street_assassin ngayon kaya "walk" muna ang ginagamit.
@@ -320,11 +323,8 @@ func _physics_process(delta: float) -> void:
 		velocity = move_input.normalized() * walk_speed
 		_play_locomotion("walk")
 	else:
-		if is_acting or _holding_last_frame:
-			velocity = velocity.move_toward(Vector2.ZERO, walk_speed * 12.0 * delta)
-		else:
-			velocity = Vector2.ZERO
-			_play_locomotion("idle")
+		velocity = Vector2.ZERO
+		_play_locomotion("idle")
 
 	move_and_slide()
 
@@ -351,7 +351,7 @@ func _get_facing_vector() -> Vector2:
 
 
 func _play_locomotion(state: String) -> void:
-	if _holding_last_frame:
+	if is_acting or _holding_last_frame:
 		return
 	if not anim or not anim.sprite_frames:
 		return
@@ -364,11 +364,13 @@ func _play_locomotion(state: String) -> void:
 
 
 func trigger_normal_attack() -> void:
+	if is_acting:
+		return
 	_start_action("normal_attack", "vfx_normal_attack", normal_attack_range, normal_attack_damage, {})
 
 
 func trigger_skill_1() -> void:
-	if not is_skill_ready(1):
+	if is_acting or not is_skill_ready(1):
 		return
 	if _start_action("skill_1", "vfx_skill_1", skill_1_range, 0.0, {
 		"type": "blind",
@@ -378,7 +380,7 @@ func trigger_skill_1() -> void:
 
 
 func trigger_skill_2() -> void:
-	if not is_skill_ready(2):
+	if is_acting or not is_skill_ready(2):
 		return
 	if _start_action("skill_2", "vfx_skill_2", skill_2_range, 0.0, {
 		"type": "lock_skills_and_attack",
@@ -388,7 +390,7 @@ func trigger_skill_2() -> void:
 
 
 func trigger_skill_3() -> void:
-	if not is_skill_ready(3):
+	if is_acting or not is_skill_ready(3):
 		return
 	# Walang vfx ang skill_3 kaya walang VFX animation na ipi-play dito.
 	if _start_action("skill_3", "", skill_3_range, skill_3_damage, {}):
@@ -396,27 +398,10 @@ func trigger_skill_3() -> void:
 
 
 func trigger_skill_4() -> void:
-	if not is_skill_ready(4):
+	if is_acting or not is_skill_ready(4):
 		return
 	if _start_action("skill_4", "vfx_skill_4", skill_4_range, skill_4_damage, {}):
 		_start_skill_cooldown(4)
-
-
-# Wala pang "hurt" animation ang street_assassin ngayon.
-# Kapag naidagdag mo na ang street_assassin_hurt_<dir> sa SpriteFrames, i-uncomment ang function sa ibaba
-# at tawagin ang trigger_hurt(enemy_global_pos) kapag tinamaan ang character:
-# func trigger_hurt(from_pos: Variant = null) -> void:
-# 	if from_pos is Vector2:
-# 		var hit_dir: Vector2 = global_position - (from_pos as Vector2)
-# 		if hit_dir.length() > 0.001:
-# 			_update_facing(hit_dir)
-# 	_cancel_last_frame_hold()
-# 	if _action_recovery_timer and not _action_recovery_timer.is_stopped():
-# 		_action_recovery_timer.stop()
-# 	if anim:
-# 		anim.speed_scale = maxf(0.1, locomotion_anim_speed_scale)
-# 	is_acting = false
-# 	_start_action("hurt", "", 0.0, 0.0, {})
 
 
 func _compute_deploy_position(action_range: float) -> Vector2:
@@ -508,7 +493,6 @@ func _apply_action_hits(action_name: String, deploy_pos: Vector2, action_range: 
 			continue
 		_hit_targets_in_current_action[target_id] = true
 
-		# Bawat hit ay may hiwalay/sariling damage instance para hindi mag-share ng reference o state.
 		var separate_damage := _create_separate_damage_payload(action_name, damage_amount, target)
 		_deliver_damage_to_target(target, separate_damage)
 
@@ -614,7 +598,6 @@ func _play_vfx_at(vfx_anim_name: String, deploy_pos: Vector2, vfx_stay_override:
 	if _vfx_tween and _vfx_tween.is_valid():
 		_vfx_tween.kill()
 
-	# Itatago muna ang vfx kapag walang VFX animation para sa kasalukuyang skill (tulad ng skill_3).
 	if vfx_anim_name.is_empty() or not vfx_anim.sprite_frames or not vfx_anim.sprite_frames.has_animation(vfx_anim_name):
 		_hide_vfx_immediate()
 		return
@@ -622,7 +605,6 @@ func _play_vfx_at(vfx_anim_name: String, deploy_pos: Vector2, vfx_stay_override:
 	var dir_vec := _get_facing_vector()
 	var effective_scale := _vfx_base_scale * maxf(0.1, vfx_scale_mult)
 
-	# Simula mismo sa deployed spot ang VFX animation at hindi sa pinagmulan ng character.
 	vfx_anim.top_level = true
 	vfx_anim.global_position = deploy_pos
 	vfx_anim.scale = effective_scale
@@ -662,7 +644,6 @@ func _hide_vfx_immediate() -> void:
 
 
 func _on_vfx_animation_finished() -> void:
-	# Kapag may aktibong tween (gaya ng 5.0s stay ng Skill 1), hayaang ang tween ang magtapos ng stay at fade.
 	if _vfx_tween and _vfx_tween.is_running():
 		return
 	_hide_vfx_immediate()
