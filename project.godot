@@ -42,6 +42,17 @@ folder_colors={
 
 pointing/emulate_touch_from_mouse=true
 
+[layer_names]
+
+2d_physics/layer_1="player"
+2d_physics/layer_2="enemys"
+2d_physics/layer_3="companions"
+2d_physics/layer_4="pets"
+2d_physics/layer_5="animals"
+2d_physics/layer_6="objects"
+2d_physics/layer_7="trees"
+2d_physics/layer_8="building"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

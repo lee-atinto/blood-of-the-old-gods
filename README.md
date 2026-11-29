@@ -112,3 +112,27 @@ task complete today
 		- Heal: 25% ng max_hp
 		- VFX: vfx_skill_4 (2.0x scale)
 		- Skill Cooldown (S4): 60.0 seconds
+
+My task to finish this day of November 26, 27, 28, and 29 2026
+- add new tscn training or preview the characters skills and attack
+- create a data for each character (skills, damages, effects, buffs, attack, and levels)
+- add new 1st legendary character
+- matching animation for attacks and skills
+- add health_bar
+- add damage, heal, and buffs label
+
+
+1st legendary character name Sanctuary Guardian not done to develope
+- normal attack - Azure Bolt
+	- skill 1 - Sanctuary Blessing
+	- skill 2 - Crytal Nova
+	- skill 3 - Hexagon Ward
+	- skill 4 - Sanctum Beam
+	- skill 5 - Crystal Mending
+
+task complete for almost 1 week
+- add environtment for training ground and add dummy for preview skills, attack, effects, buffs, and damages
+- my characters smooth animations(movements, skills, and attack) and make my characters balance stats, skill, buff, and debuff
+- adding health bar for character and enemy
+- damage label and heal_debuff_label animation
+- street assassin and seraph has own data to put all skills, damages, effects, buffs, attack, and levels

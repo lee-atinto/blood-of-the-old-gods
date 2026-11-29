@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://bq5hem818y2io"]
+
+[ext_resource type="Script" uid="uid://bq6h2ogn8i885" path="res://scripts/hud script/mobile/buff_heal_label.gd" id="1_3xx5g"]
+
+[node name="buff_heal_label" type="Node2D" unique_id=1052330616]
+script = ExtResource("1_3xx5g")
+
+[node name="Label" type="Label" parent="." unique_id=561936445]
+offset_right = 40.0
+offset_bottom = 23.0

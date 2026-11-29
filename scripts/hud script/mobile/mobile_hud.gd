@@ -15,19 +15,22 @@ var skill1_btn: TouchScreenButton
 var skill2_btn: TouchScreenButton
 var skill3_btn: TouchScreenButton
 var skill4_btn: TouchScreenButton
+var skill5_btn: TouchScreenButton
 
 var _skill_buttons: Dictionary = {}
 var _skill_base_captions: Dictionary = {
 	1: "S1",
 	2: "S2",
 	3: "S3",
-	4: "S4"
+	4: "S4",
+	5: "S5"
 }
 var _skill_cooldown_remaining: Dictionary = {
 	1: 0.0,
 	2: 0.0,
 	3: 0.0,
-	4: 0.0
+	4: 0.0,
+	5: 0.0
 }
 
 var _touch_index := -1
@@ -46,6 +49,7 @@ func _ready() -> void:
 	call_deferred("_apply_positions")
 	_reset_knob()
 	_connect_buttons()
+	_update_skill_5_visibility()
 	_reset_all_skill_cooldown_visuals()
 
 	if player and is_instance_valid(player):
@@ -55,6 +59,32 @@ func _ready() -> void:
 	var vp := get_viewport()
 	if vp and not vp.size_changed.is_connected(_on_viewport_resized):
 		vp.size_changed.connect(_on_viewport_resized)
+
+
+func _has_fifth_skill() -> bool:
+	if not player or not is_instance_valid(player):
+		return false
+	if player.has_method("trigger_skill_5"):
+		return true
+
+	var n := String(player.name).to_lower()
+	if n.contains("sanctuary_guardian") or n.contains("sanctuary guardian"):
+		return true
+
+	var script_obj: Variant = player.get_script()
+	if script_obj is Script:
+		var p := String((script_obj as Script).resource_path).to_lower()
+		if p.contains("sanctuary_guardian"):
+			return true
+
+	return false
+
+
+func _update_skill_5_visibility() -> void:
+	if not skill5_btn or not is_instance_valid(skill5_btn):
+		return
+	var show_s5 := _has_fifth_skill()
+	skill5_btn.visible = show_s5
 
 
 func _supports_skill_cooldown() -> bool:
@@ -70,31 +100,41 @@ func _supports_skill_cooldown() -> bool:
 		or n.contains("silverstorm_frost")
 		or n.contains("silverstorm frost")
 		or n.contains("seraph")
+		or n.contains("sanctuary_guardian")
+		or n.contains("sanctuary guardian")
 	):
 		return true
 
 	var script_obj: Variant = player.get_script()
 	if script_obj is Script:
 		var p := String((script_obj as Script).resource_path).to_lower()
-		if p.contains("street_assassin") or p.contains("silverstorm_frost") or p.contains("seraph"):
+		if (
+			p.contains("street_assassin")
+			or p.contains("silverstorm_frost")
+			or p.contains("seraph")
+			or p.contains("sanctuary_guardian")
+		):
 			return true
 
 	return false
 
 
 func _reset_all_skill_cooldown_visuals() -> void:
-	for idx in [1, 2, 3, 4]:
+	for idx in [1, 2, 3, 4, 5]:
 		_skill_cooldown_remaining[idx] = 0.0
 		_refresh_skill_button_visual(idx, 0.0)
 
 
 func _process(delta: float) -> void:
+	_update_skill_5_visibility()
+
 	if not _supports_skill_cooldown():
 		_reset_all_skill_cooldown_visuals()
 		return
 
 	var has_player_cd := player.has_method("get_skill_cooldown_remaining")
-	for idx in [1, 2, 3, 4]:
+	var indices := [1, 2, 3, 4, 5] if _has_fifth_skill() else [1, 2, 3, 4]
+	for idx in indices:
 		var rem := 0.0
 		if has_player_cd:
 			rem = float(player.call("get_skill_cooldown_remaining", idx))
@@ -141,12 +181,14 @@ func _resolve_nodes() -> void:
 	skill2_btn = _find_or_create_button("skill_2_button")
 	skill3_btn = _find_or_create_button("skill_3_button")
 	skill4_btn = _find_or_create_button("skill_4_button")
+	skill5_btn = _find_or_create_button("skill_5_button")
 
 	_skill_buttons = {
 		1: skill1_btn,
 		2: skill2_btn,
 		3: skill3_btn,
-		4: skill4_btn
+		4: skill4_btn,
+		5: skill5_btn
 	}
 
 
@@ -179,6 +221,7 @@ func _build_visuals() -> void:
 	_style_button(skill2_btn, "S2", 18, 40.0, Color(0.98, 0.72, 0.20, 0.88))
 	_style_button(skill3_btn, "S3", 18, 40.0, Color(0.68, 0.42, 0.98, 0.88))
 	_style_button(skill4_btn, "S4", 18, 40.0, Color(0.22, 0.86, 0.56, 0.88))
+	_style_button(skill5_btn, "S5", 18, 40.0, Color(0.25, 0.62, 0.98, 0.88))
 
 
 func _apply_positions() -> void:
@@ -247,6 +290,8 @@ func _apply_positions() -> void:
 	_place_button_from_bottom_right(skill2_btn, 40.0, vp_rect, Vector2(216.0, 184.0))
 	_place_button_from_bottom_right(skill3_btn, 40.0, vp_rect, Vector2(138.0, 246.0))
 	_place_button_from_bottom_right(skill4_btn, 40.0, vp_rect, Vector2(62.0, 286.0))
+	_place_button_from_bottom_right(skill5_btn, 40.0, vp_rect, Vector2(304.0, 138.0))
+	_update_skill_5_visibility()
 
 
 func _place_button_from_bottom_right(btn: TouchScreenButton, radius: float, vp: Vector2, inset_from_br: Vector2) -> void:
@@ -354,7 +399,8 @@ func _disconnect_player_handlers(target: Node) -> void:
 		[skill1_btn, "trigger_skill_1"],
 		[skill2_btn, "trigger_skill_2"],
 		[skill3_btn, "trigger_skill_3"],
-		[skill4_btn, "trigger_skill_4"]
+		[skill4_btn, "trigger_skill_4"],
+		[skill5_btn, "trigger_skill_5"]
 	]
 	for pair in pairs:
 		var btn := pair[0] as TouchScreenButton
@@ -372,6 +418,7 @@ func set_player(target_player: CharacterBody2D) -> void:
 	player = target_player
 	_resolve_nodes()
 	_connect_buttons()
+	_update_skill_5_visibility()
 	_reset_all_skill_cooldown_visuals()
 
 	if player and is_instance_valid(player):
@@ -396,7 +443,8 @@ func _connect_buttons() -> void:
 		[skill1_btn, "trigger_skill_1"],
 		[skill2_btn, "trigger_skill_2"],
 		[skill3_btn, "trigger_skill_3"],
-		[skill4_btn, "trigger_skill_4"]
+		[skill4_btn, "trigger_skill_4"],
+		[skill5_btn, "trigger_skill_5"]
 	]
 	for pair in pairs:
 		var btn := pair[0] as TouchScreenButton

@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="SeraphData" format=3 uid="uid://dpgaiskendw3j"]
+
+[ext_resource type="Script" uid="uid://cfv87uef0cp4h" path="res://data/characters/seraph_data.gd" id="1_r28fi"]
+
+[resource]
+script = ExtResource("1_r28fi")
+metadata/_custom_type_script = "uid://cfv87uef0cp4h"

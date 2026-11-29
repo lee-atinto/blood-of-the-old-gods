@@ -1,0 +1,38 @@
+[gd_scene format=3 uid="uid://dyiti5r8b46i3"]
+
+[ext_resource type="Texture2D" uid="uid://ba8is027kqgk6" path="res://sprites/gui,hud, and ui/health_bar.png" id="1_egqwd"]
+[ext_resource type="Script" uid="uid://dea1n8p42v84r" path="res://scripts/hud script/mobile/health_bar.gd" id="1_rvfor"]
+[ext_resource type="Texture2D" uid="uid://cxw574yv0l85v" path="res://sprites/gui,hud, and ui/health.png" id="2_rvfor"]
+
+[node name="health_bar" type="Node2D" unique_id=1524709554]
+script = ExtResource("1_rvfor")
+show_text = true
+
+[node name="Control" type="Control" parent="." unique_id=1515263475]
+layout_mode = 3
+anchors_preset = 0
+offset_left = -69.0
+offset_top = -21.0
+offset_right = 69.0
+offset_bottom = 21.0
+
+[node name="MarginContainer" type="MarginContainer" parent="Control" unique_id=551211857]
+layout_mode = 0
+offset_right = 138.0
+offset_bottom = 42.0
+theme_override_constants/margin_left = 5
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 5
+theme_override_constants/margin_bottom = 5
+
+[node name="hp_bar" type="TextureProgressBar" parent="Control/MarginContainer" unique_id=827580092]
+layout_mode = 2
+texture_over = ExtResource("1_egqwd")
+texture_progress = ExtResource("2_rvfor")
+
+[node name="hp_text" type="Label" parent="Control/MarginContainer" unique_id=1546667364]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "100"
+horizontal_alignment = 1
+vertical_alignment = 1

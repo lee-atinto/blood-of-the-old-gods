@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://2lmew45evake"]
+
+[ext_resource type="Script" uid="uid://beykl72jo7llb" path="res://scripts/hud script/mobile/damage_label.gd" id="1_uvilh"]
+
+[node name="damage_label" type="Node2D" unique_id=2146557813]
+script = ExtResource("1_uvilh")
+
+[node name="Label" type="Label" parent="." unique_id=348617985]
+offset_left = 80.0
+offset_top = 24.0
+offset_right = 120.0
+offset_bottom = 47.0
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+vertical_alignment = 1
