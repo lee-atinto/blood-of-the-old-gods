@@ -36,6 +36,52 @@ const BUFF_HEAL_LABEL_SCENE_PATHS: Array[String] = [
 	"res://ui/buff_heal_label.tscn"
 ]
 
+const NORMAL_ATTACK_TRIGGER_FRAME := 5
+
+const SKILL_1_TRIGGER_FRAMES: Dictionary = {
+	"east": 8,
+	"north": 9,
+	"north_east": 13,
+	"north_west": 13,
+	"south": 11,
+	"south_east": 10,
+	"south_west": 9,
+	"west": 8
+}
+
+const SKILL_2_TRIGGER_FRAMES: Dictionary = {
+	"east": 8,
+	"north": 8,
+	"north_east": 7,
+	"north_west": 7,
+	"south": 9,
+	"south_east": 9,
+	"south_west": 9,
+	"west": 8
+}
+
+const SKILL_3_TRIGGER_FRAMES: Dictionary = {
+	"east": 8,
+	"north": 8,
+	"north_east": 14,
+	"north_west": 14,
+	"south": 8,
+	"south_east": 8,
+	"south_west": 8,
+	"west": 12
+}
+
+const SKILL_4_TRIGGER_FRAMES: Dictionary = {
+	"east": 12,
+	"north": 10,
+	"north_east": 12,
+	"north_west": 16,
+	"south": 4,
+	"south_east": 12,
+	"south_west": 12,
+	"west": 13
+}
+
 @export var seraph_data: Resource
 @export var damage_label_scene: PackedScene
 @export var buff_heal_label_scene: PackedScene
@@ -78,6 +124,8 @@ const BUFF_HEAL_LABEL_SCENE_PATHS: Array[String] = [
 
 @export_group("Skill 1 - Health Regen & Shield")
 @export var skill_1_vfx_scale := 2.0
+@export var skill_1_vfx_lift_offset := Vector2(0.0, -48.0)
+@export var skill_1_vfx_extra_y_offset := -24.0
 @export var skill_1_regen_per_sec := 3.0
 @export var skill_1_regen_duration := 10.0
 @export var skill_1_shield_amount := 35.0
@@ -100,6 +148,8 @@ const BUFF_HEAL_LABEL_SCENE_PATHS: Array[String] = [
 
 @export_group("Skill 4 - Solo Heal")
 @export var skill_4_vfx_scale := 2.0
+@export var skill_4_vfx_lift_offset := Vector2(0.0, -48.0)
+@export var skill_4_vfx_extra_y_offset := -24.0
 @export var skill_4_heal_percent := 25.0
 @export var skill_4_cooldown := 60.0
 
@@ -150,6 +200,24 @@ var _action_recovery_timer: Timer = null
 var _holding_last_frame := false
 var _hit_instance_counter := 0
 var _hit_targets_in_current_action: Dictionary = {}
+var _pending_normal_attack: Dictionary = {}
+var _normal_attack_triggered_this_swing := false
+var _pending_skill_1: Dictionary = {}
+var _skill_1_triggered_this_cast := false
+var _pending_skill_2: Dictionary = {}
+var _skill_2_triggered_this_cast := false
+var _pending_skill_3: Dictionary = {}
+var _skill_3_triggered_this_cast := false
+var _pending_skill_4: Dictionary = {}
+var _skill_4_triggered_this_cast := false
+
+var _projectile_active := false
+var _projectile_impact_playing := false
+var _projectile_anim_name := ""
+var _projectile_target_pos := Vector2.ZERO
+var _projectile_aim_target: Node2D = null
+var _projectile_damage := 0.0
+var _projectile_hit_done := false
 
 var _regen_remaining := 0.0
 var _regen_tick_accum := 0.0
@@ -238,6 +306,10 @@ func _apply_seraph_data() -> void:
 
 	if "skill_1_vfx_scale" in seraph_data:
 		skill_1_vfx_scale = float(seraph_data.skill_1_vfx_scale)
+	if "skill_1_vfx_lift_offset" in seraph_data:
+		skill_1_vfx_lift_offset = Vector2(seraph_data.skill_1_vfx_lift_offset)
+	if "skill_1_vfx_extra_y_offset" in seraph_data:
+		skill_1_vfx_extra_y_offset = float(seraph_data.skill_1_vfx_extra_y_offset)
 	if "skill_1_regen_per_sec" in seraph_data:
 		skill_1_regen_per_sec = float(seraph_data.skill_1_regen_per_sec)
 	if "skill_1_regen_duration" in seraph_data:
@@ -273,6 +345,10 @@ func _apply_seraph_data() -> void:
 
 	if "skill_4_vfx_scale" in seraph_data:
 		skill_4_vfx_scale = float(seraph_data.skill_4_vfx_scale)
+	if "skill_4_vfx_lift_offset" in seraph_data:
+		skill_4_vfx_lift_offset = Vector2(seraph_data.skill_4_vfx_lift_offset)
+	if "skill_4_vfx_extra_y_offset" in seraph_data:
+		skill_4_vfx_extra_y_offset = float(seraph_data.skill_4_vfx_extra_y_offset)
 	if "skill_4_heal_percent" in seraph_data:
 		skill_4_heal_percent = float(seraph_data.skill_4_heal_percent)
 	if "skill_4_cooldown" in seraph_data:
@@ -641,7 +717,7 @@ func _update_depth_z_index() -> void:
 
 	if anim:
 		anim.z_index = 0
-	if vfx_anim:
+	if vfx_anim and not _projectile_active and not _projectile_impact_playing:
 		vfx_anim.z_index = vfx_z_index
 
 
@@ -751,9 +827,75 @@ func heal(amount: float) -> void:
 func _process(delta: float) -> void:
 	_tick_skill_cooldowns(delta)
 	_tick_active_effects(delta)
+	_update_active_projectile(delta)
 	_clamp_inside_training_ground()
 	_update_depth_z_index()
 	_sync_camera_position()
+
+
+func _update_active_projectile(delta: float) -> void:
+	if not _projectile_active:
+		return
+	if not vfx_anim or not is_instance_valid(vfx_anim):
+		_projectile_active = false
+		return
+
+	vfx_anim.stop()
+	vfx_anim.frame = 0
+
+	var effective_range := maxf(24.0, normal_attack_range)
+	var dest := _projectile_target_pos
+	if _projectile_aim_target and is_instance_valid(_projectile_aim_target):
+		var to_aim := _projectile_aim_target.global_position - global_position
+		if to_aim.length() <= effective_range:
+			dest = _projectile_aim_target.global_position
+			_projectile_target_pos = dest
+
+	var current_pos := vfx_anim.global_position
+	var to_dest := dest - current_pos
+	var dist_left := to_dest.length()
+	var step_dist := maxf(120.0, normal_attack_vfx_travel_speed) * delta
+
+	if dist_left <= step_dist or dist_left <= 4.0:
+		vfx_anim.global_position = dest
+		_finish_projectile_impact(dest)
+	else:
+		vfx_anim.global_position = current_pos + (to_dest.normalized() * step_dist)
+
+
+func _finish_projectile_impact(impact_pos: Vector2) -> void:
+	if not _projectile_active:
+		return
+	_projectile_active = false
+
+	if not _projectile_hit_done:
+		_projectile_hit_done = true
+		_apply_action_hits("normal_attack", impact_pos, 72.0, _projectile_damage, {}, 72.0, false)
+
+	if not vfx_anim or not is_instance_valid(vfx_anim) or not vfx_anim.sprite_frames:
+		_hide_vfx_immediate()
+		return
+
+	if _projectile_anim_name.is_empty() or not vfx_anim.sprite_frames.has_animation(_projectile_anim_name):
+		_hide_vfx_immediate()
+		return
+
+	var frame_cnt := vfx_anim.sprite_frames.get_frame_count(_projectile_anim_name)
+	_projectile_impact_playing = true
+	vfx_anim.z_index = vfx_z_index
+	vfx_anim.top_level = true
+	vfx_anim.global_position = impact_pos
+	vfx_anim.visible = true
+	vfx_anim.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	vfx_anim.speed_scale = maxf(0.1, action_anim_speed_scale)
+	vfx_anim.animation = _projectile_anim_name
+	vfx_anim.frame = 1 if frame_cnt > 1 else 0
+	vfx_anim.play(_projectile_anim_name)
+
+	if frame_cnt <= 1:
+		var t := create_tween()
+		t.tween_interval(0.12)
+		t.finished.connect(_hide_vfx_immediate)
 
 
 func _tick_active_effects(delta: float) -> void:
@@ -841,6 +983,16 @@ func _begin_action_recovery(override_seconds: float = -1.0) -> void:
 
 func _finish_action_to_locomotion() -> void:
 	_holding_last_frame = false
+	_pending_normal_attack.clear()
+	_normal_attack_triggered_this_swing = false
+	_pending_skill_1.clear()
+	_skill_1_triggered_this_cast = false
+	_pending_skill_2.clear()
+	_skill_2_triggered_this_cast = false
+	_pending_skill_3.clear()
+	_skill_3_triggered_this_cast = false
+	_pending_skill_4.clear()
+	_skill_4_triggered_this_cast = false
 	is_acting = false
 	if anim:
 		anim.speed_scale = maxf(0.1, locomotion_anim_speed_scale)
@@ -1005,60 +1157,338 @@ func trigger_normal_attack() -> void:
 func trigger_skill_1() -> void:
 	if is_acting or not is_skill_ready(1):
 		return
-	var triggered := _start_action("skill_1", "vfx_skill_1", 0.0, 0.0, {}, -1.0, skill_1_vfx_scale, 0.0, true, false)
-	if triggered or not anim or not anim.sprite_frames:
-		_regen_remaining = maxf(0.0, skill_1_regen_duration)
-		_regen_tick_accum = 0.0
-		_set_shield(skill_1_shield_amount, skill_1_shield_duration)
-		_start_skill_cooldown(1)
+
+	var current_move := _get_move_input()
+	if current_move.length() > 0.05:
+		_update_facing(current_move)
+
+	if not anim or not anim.sprite_frames:
+		_execute_pending_skill_1()
+		return
+
+	var anim_name := "seraph_skill_1_%s" % facing_dir
+	if not anim.sprite_frames.has_animation(anim_name):
+		_execute_pending_skill_1()
+		return
+
+	_cancel_last_frame_hold()
+	if _action_recovery_timer and not _action_recovery_timer.is_stopped():
+		_action_recovery_timer.stop()
+
+	_pending_normal_attack.clear()
+	_normal_attack_triggered_this_swing = false
+	_pending_skill_2.clear()
+	_skill_2_triggered_this_cast = false
+	_pending_skill_3.clear()
+	_skill_3_triggered_this_cast = false
+	_pending_skill_4.clear()
+	_skill_4_triggered_this_cast = false
+	_skill_1_triggered_this_cast = false
+	_pending_skill_1 = {
+		"anim_name": anim_name,
+		"vfx_anim_name": "vfx_skill_1",
+		"vfx_scale_mult": skill_1_vfx_scale,
+		"vfx_offset": skill_1_vfx_lift_offset + Vector2(0.0, skill_1_vfx_extra_y_offset)
+	}
+
+	is_acting = true
+	anim.stop()
+	anim.speed_scale = maxf(0.1, action_anim_speed_scale)
+	anim.play(anim_name)
+
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 1:
+		_execute_pending_skill_1()
+
+
+func _get_skill_1_trigger_frame(anim_name: String) -> int:
+	var configured_frame := int(SKILL_1_TRIGGER_FRAMES.get(facing_dir, 8))
+	if not anim or not anim.sprite_frames or not anim.sprite_frames.has_animation(anim_name):
+		return configured_frame
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 0:
+		return 0
+	return mini(configured_frame, frame_cnt - 1)
+
+
+func _execute_pending_skill_1() -> void:
+	if _skill_1_triggered_this_cast:
+		return
+	_skill_1_triggered_this_cast = true
+
+	var vfx_anim_name := str(_pending_skill_1.get("vfx_anim_name", "vfx_skill_1"))
+	var vfx_scale_mult := float(_pending_skill_1.get("vfx_scale_mult", skill_1_vfx_scale))
+	var vfx_offset: Vector2 = _pending_skill_1.get("vfx_offset", skill_1_vfx_lift_offset + Vector2(0.0, skill_1_vfx_extra_y_offset))
+	_pending_skill_1.clear()
+
+	var deploy_pos := global_position + vfx_offset
+	_play_vfx_at(vfx_anim_name, deploy_pos, -1.0, vfx_scale_mult)
+
+	_regen_remaining = maxf(0.0, skill_1_regen_duration)
+	_regen_tick_accum = 0.0
+	_set_shield(skill_1_shield_amount, skill_1_shield_duration)
+	_start_skill_cooldown(1)
 
 
 func trigger_skill_2() -> void:
 	if is_acting or not is_skill_ready(2):
 		return
-	var triggered := _start_action(
-		"skill_2",
-		"vfx_skill_2",
-		skill_2_range,
-		skill_2_damage,
-		{},
-		-1.0,
-		skill_2_vfx_scale,
-		skill_2_area_radius,
-		false,
-		true
-	)
-	if triggered or not anim or not anim.sprite_frames:
-		_start_skill_cooldown(2)
+
+	var aim_target := _find_nearest_auto_aim_target(skill_2_range)
+	if aim_target and is_instance_valid(aim_target):
+		var to_target := aim_target.global_position - global_position
+		if to_target.length() > 0.0001:
+			_update_facing(to_target)
+	else:
+		var current_move := _get_move_input()
+		if current_move.length() > 0.05:
+			_update_facing(current_move)
+
+	if not anim or not anim.sprite_frames:
+		_execute_pending_skill_2()
+		return
+
+	var anim_name := "seraph_skill_2_%s" % facing_dir
+	if not anim.sprite_frames.has_animation(anim_name):
+		_execute_pending_skill_2()
+		return
+
+	_cancel_last_frame_hold()
+	if _action_recovery_timer and not _action_recovery_timer.is_stopped():
+		_action_recovery_timer.stop()
+
+	_hit_instance_counter += 1
+	_hit_targets_in_current_action.clear()
+	_pending_normal_attack.clear()
+	_normal_attack_triggered_this_swing = false
+	_pending_skill_1.clear()
+	_skill_1_triggered_this_cast = false
+	_pending_skill_3.clear()
+	_skill_3_triggered_this_cast = false
+	_pending_skill_4.clear()
+	_skill_4_triggered_this_cast = false
+	_skill_2_triggered_this_cast = false
+	_pending_skill_2 = {
+		"anim_name": anim_name,
+		"vfx_anim_name": "vfx_skill_2",
+		"action_range": skill_2_range,
+		"damage_amount": skill_2_damage,
+		"vfx_scale_mult": skill_2_vfx_scale,
+		"hit_radius_override": skill_2_area_radius,
+		"aim_target": aim_target
+	}
+
+	is_acting = true
+	anim.stop()
+	anim.speed_scale = maxf(0.1, action_anim_speed_scale)
+	anim.play(anim_name)
+
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 1:
+		_execute_pending_skill_2()
+
+
+func _get_skill_2_trigger_frame(anim_name: String) -> int:
+	var configured_frame := int(SKILL_2_TRIGGER_FRAMES.get(facing_dir, 8))
+	if not anim or not anim.sprite_frames or not anim.sprite_frames.has_animation(anim_name):
+		return configured_frame
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 0:
+		return 0
+	return mini(configured_frame, frame_cnt - 1)
+
+
+func _execute_pending_skill_2() -> void:
+	if _skill_2_triggered_this_cast:
+		return
+	_skill_2_triggered_this_cast = true
+
+	var vfx_anim_name := str(_pending_skill_2.get("vfx_anim_name", "vfx_skill_2"))
+	var action_range := float(_pending_skill_2.get("action_range", skill_2_range))
+	var damage_amount := float(_pending_skill_2.get("damage_amount", skill_2_damage))
+	var vfx_scale_mult := float(_pending_skill_2.get("vfx_scale_mult", skill_2_vfx_scale))
+	var hit_radius_override := float(_pending_skill_2.get("hit_radius_override", skill_2_area_radius))
+	var aim_target_var: Variant = _pending_skill_2.get("aim_target", null)
+	var aim_target: Node2D = aim_target_var as Node2D if (aim_target_var is Node2D and is_instance_valid(aim_target_var)) else _find_nearest_auto_aim_target(action_range)
+	_pending_skill_2.clear()
+
+	if aim_target and is_instance_valid(aim_target):
+		var to_target := aim_target.global_position - global_position
+		if to_target.length() > 0.0001:
+			_update_facing(to_target)
+
+	var deploy_pos := _compute_deploy_position(action_range, false, true, aim_target)
+	_play_vfx_at(vfx_anim_name, deploy_pos, -1.0, vfx_scale_mult)
+	_apply_action_hits("skill_2", deploy_pos, action_range, damage_amount, {}, hit_radius_override, false)
+	_start_skill_cooldown(2)
 
 
 func trigger_skill_3() -> void:
 	if is_acting or not is_skill_ready(3):
 		return
-	var triggered := _start_action(
-		"skill_3",
-		"vfx_skill_3",
-		skill_3_range,
-		skill_3_damage,
-		{},
-		-1.0,
-		skill_3_vfx_scale,
-		skill_3_area_radius,
-		false,
-		true
-	)
-	if triggered or not anim or not anim.sprite_frames:
-		_start_skill_cooldown(3)
+
+	var aim_target := _find_nearest_auto_aim_target(skill_3_range)
+	if aim_target and is_instance_valid(aim_target):
+		var to_target := aim_target.global_position - global_position
+		if to_target.length() > 0.0001:
+			_update_facing(to_target)
+	else:
+		var current_move := _get_move_input()
+		if current_move.length() > 0.05:
+			_update_facing(current_move)
+
+	if not anim or not anim.sprite_frames:
+		_execute_pending_skill_3()
+		return
+
+	var anim_name := "seraph_skill_3_%s" % facing_dir
+	if not anim.sprite_frames.has_animation(anim_name):
+		_execute_pending_skill_3()
+		return
+
+	_cancel_last_frame_hold()
+	if _action_recovery_timer and not _action_recovery_timer.is_stopped():
+		_action_recovery_timer.stop()
+
+	_hit_instance_counter += 1
+	_hit_targets_in_current_action.clear()
+	_pending_normal_attack.clear()
+	_normal_attack_triggered_this_swing = false
+	_pending_skill_1.clear()
+	_skill_1_triggered_this_cast = false
+	_pending_skill_2.clear()
+	_skill_2_triggered_this_cast = false
+	_pending_skill_4.clear()
+	_skill_4_triggered_this_cast = false
+	_skill_3_triggered_this_cast = false
+	_pending_skill_3 = {
+		"anim_name": anim_name,
+		"vfx_anim_name": "vfx_skill_3",
+		"action_range": skill_3_range,
+		"damage_amount": skill_3_damage,
+		"vfx_scale_mult": skill_3_vfx_scale,
+		"hit_radius_override": skill_3_area_radius,
+		"aim_target": aim_target
+	}
+
+	is_acting = true
+	anim.stop()
+	anim.speed_scale = maxf(0.1, action_anim_speed_scale)
+	anim.play(anim_name)
+
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 1:
+		_execute_pending_skill_3()
+
+
+func _get_skill_3_trigger_frame(anim_name: String) -> int:
+	var configured_frame := int(SKILL_3_TRIGGER_FRAMES.get(facing_dir, 8))
+	if not anim or not anim.sprite_frames or not anim.sprite_frames.has_animation(anim_name):
+		return configured_frame
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 0:
+		return 0
+	return mini(configured_frame, frame_cnt - 1)
+
+
+func _execute_pending_skill_3() -> void:
+	if _skill_3_triggered_this_cast:
+		return
+	_skill_3_triggered_this_cast = true
+
+	var vfx_anim_name := str(_pending_skill_3.get("vfx_anim_name", "vfx_skill_3"))
+	var action_range := float(_pending_skill_3.get("action_range", skill_3_range))
+	var damage_amount := float(_pending_skill_3.get("damage_amount", skill_3_damage))
+	var vfx_scale_mult := float(_pending_skill_3.get("vfx_scale_mult", skill_3_vfx_scale))
+	var hit_radius_override := float(_pending_skill_3.get("hit_radius_override", skill_3_area_radius))
+	var aim_target_var: Variant = _pending_skill_3.get("aim_target", null)
+	var aim_target: Node2D = aim_target_var as Node2D if (aim_target_var is Node2D and is_instance_valid(aim_target_var)) else _find_nearest_auto_aim_target(action_range)
+	_pending_skill_3.clear()
+
+	if aim_target and is_instance_valid(aim_target):
+		var to_target := aim_target.global_position - global_position
+		if to_target.length() > 0.0001:
+			_update_facing(to_target)
+
+	var deploy_pos := _compute_deploy_position(action_range, false, true, aim_target)
+	_play_vfx_at(vfx_anim_name, deploy_pos, -1.0, vfx_scale_mult)
+	_apply_action_hits("skill_3", deploy_pos, action_range, damage_amount, {}, hit_radius_override, false)
+	_start_skill_cooldown(3)
 
 
 func trigger_skill_4() -> void:
 	if is_acting or not is_skill_ready(4):
 		return
-	var triggered := _start_action("skill_4", "vfx_skill_4", 0.0, 0.0, {}, -1.0, skill_4_vfx_scale, 0.0, true, false)
-	if triggered or not anim or not anim.sprite_frames:
-		var heal_amt := max_hp * (skill_4_heal_percent / 100.0)
-		heal(heal_amt)
-		_start_skill_cooldown(4)
+
+	var current_move := _get_move_input()
+	if current_move.length() > 0.05:
+		_update_facing(current_move)
+
+	if not anim or not anim.sprite_frames:
+		_execute_pending_skill_4()
+		return
+
+	var anim_name := "seraph_skill_4_%s" % facing_dir
+	if not anim.sprite_frames.has_animation(anim_name):
+		_execute_pending_skill_4()
+		return
+
+	_cancel_last_frame_hold()
+	if _action_recovery_timer and not _action_recovery_timer.is_stopped():
+		_action_recovery_timer.stop()
+
+	_pending_normal_attack.clear()
+	_normal_attack_triggered_this_swing = false
+	_pending_skill_1.clear()
+	_skill_1_triggered_this_cast = false
+	_pending_skill_2.clear()
+	_skill_2_triggered_this_cast = false
+	_pending_skill_3.clear()
+	_skill_3_triggered_this_cast = false
+	_skill_4_triggered_this_cast = false
+	_pending_skill_4 = {
+		"anim_name": anim_name,
+		"vfx_anim_name": "vfx_skill_4",
+		"vfx_scale_mult": skill_4_vfx_scale,
+		"vfx_offset": skill_4_vfx_lift_offset + Vector2(0.0, skill_4_vfx_extra_y_offset)
+	}
+
+	is_acting = true
+	anim.stop()
+	anim.speed_scale = maxf(0.1, action_anim_speed_scale)
+	anim.play(anim_name)
+
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 1:
+		_execute_pending_skill_4()
+
+
+func _get_skill_4_trigger_frame(anim_name: String) -> int:
+	var configured_frame := int(SKILL_4_TRIGGER_FRAMES.get(facing_dir, 12))
+	if not anim or not anim.sprite_frames or not anim.sprite_frames.has_animation(anim_name):
+		return configured_frame
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 0:
+		return 0
+	return mini(configured_frame, frame_cnt - 1)
+
+
+func _execute_pending_skill_4() -> void:
+	if _skill_4_triggered_this_cast:
+		return
+	_skill_4_triggered_this_cast = true
+
+	var vfx_anim_name := str(_pending_skill_4.get("vfx_anim_name", "vfx_skill_4"))
+	var vfx_scale_mult := float(_pending_skill_4.get("vfx_scale_mult", skill_4_vfx_scale))
+	var vfx_offset: Vector2 = _pending_skill_4.get("vfx_offset", skill_4_vfx_lift_offset + Vector2(0.0, skill_4_vfx_extra_y_offset))
+	_pending_skill_4.clear()
+
+	var deploy_pos := global_position + vfx_offset
+	_play_vfx_at(vfx_anim_name, deploy_pos, -1.0, vfx_scale_mult)
+
+	var heal_amt := max_hp * (skill_4_heal_percent / 100.0)
+	heal(heal_amt)
+	_start_skill_cooldown(4)
 
 
 func _start_normal_attack_projectile() -> void:
@@ -1085,79 +1515,109 @@ func _start_normal_attack_projectile() -> void:
 
 	_hit_instance_counter += 1
 	_hit_targets_in_current_action.clear()
+	_normal_attack_triggered_this_swing = false
+	_pending_skill_1.clear()
+	_skill_1_triggered_this_cast = false
+	_pending_skill_2.clear()
+	_skill_2_triggered_this_cast = false
+	_pending_skill_3.clear()
+	_skill_3_triggered_this_cast = false
+	_pending_skill_4.clear()
+	_skill_4_triggered_this_cast = false
 	is_acting = true
 	anim.stop()
 	anim.speed_scale = maxf(0.1, action_anim_speed_scale)
 	anim.play(anim_name)
 
-	var start_pos := global_position + (_vfx_base_pos * _vfx_base_scale)
+	_pending_normal_attack = {
+		"vfx_anim_name": "vfx_normal_attack",
+		"damage_amount": normal_attack_damage,
+		"aim_target": aim_target
+	}
+
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 1:
+		_execute_pending_normal_attack()
+
+
+func _get_normal_attack_trigger_frame(anim_name: String) -> int:
+	if not anim or not anim.sprite_frames or not anim.sprite_frames.has_animation(anim_name):
+		return NORMAL_ATTACK_TRIGGER_FRAME
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 0:
+		return 0
+	return mini(NORMAL_ATTACK_TRIGGER_FRAME, frame_cnt - 1)
+
+
+func _execute_pending_normal_attack() -> void:
+	if _normal_attack_triggered_this_swing or _pending_normal_attack.is_empty():
+		return
+	_normal_attack_triggered_this_swing = true
+
+	var vfx_anim_name := str(_pending_normal_attack.get("vfx_anim_name", "vfx_normal_attack"))
+	var damage_amount := float(_pending_normal_attack.get("damage_amount", normal_attack_damage))
+	var aim_target_var: Variant = _pending_normal_attack.get("aim_target", null)
+	var aim_target: Node2D = aim_target_var as Node2D if (aim_target_var is Node2D and is_instance_valid(aim_target_var)) else _find_nearest_auto_aim_target(normal_attack_range)
+	_pending_normal_attack.clear()
+
+	if aim_target and is_instance_valid(aim_target):
+		var to_target := aim_target.global_position - global_position
+		if to_target.length() > 0.0001:
+			_update_facing(to_target)
+
+	var start_pos := global_position
 	var target_pos := _compute_normal_attack_target_pos(start_pos, aim_target)
-	_play_traveling_vfx("vfx_normal_attack", start_pos, target_pos, normal_attack_damage)
+	_play_traveling_vfx(vfx_anim_name, start_pos, target_pos, damage_amount, aim_target)
 
 
 func _compute_normal_attack_target_pos(start_pos: Vector2, aim_target: Node2D = null) -> Vector2:
+	var effective_range := maxf(24.0, normal_attack_range)
 	if aim_target and is_instance_valid(aim_target):
-		return aim_target.global_position
+		var to_aim := aim_target.global_position - start_pos
+		if to_aim.length() <= effective_range:
+			return aim_target.global_position
+		if to_aim.length() > 0.0001:
+			return start_pos + (to_aim.normalized() * effective_range)
 
 	var dir_vec := _get_facing_vector()
-	var fallback_pos := start_pos + (dir_vec * normal_attack_range)
-	var best_pos := fallback_pos
-	var best_dist := INF
-
-	for node in get_tree().get_nodes_in_group(enemy_group):
-		if not (node is Node2D):
-			continue
-		var enemy := node as Node2D
-		var to_enemy := enemy.global_position - start_pos
-		var dist := to_enemy.length()
-		if dist <= normal_attack_range and dist > 0.0001 and dir_vec.dot(to_enemy.normalized()) >= -0.25:
-			if dist < best_dist:
-				best_dist = dist
-				best_pos = enemy.global_position
-
-	return best_pos
+	return start_pos + (dir_vec * effective_range)
 
 
-func _play_traveling_vfx(vfx_anim_name: String, start_pos: Vector2, target_pos: Vector2, damage_amount: float) -> void:
+func _play_traveling_vfx(vfx_anim_name: String, start_pos: Vector2, target_pos: Vector2, damage_amount: float, aim_target: Node2D = null) -> void:
 	if not vfx_anim:
-		_apply_action_hits("normal_attack", target_pos, 64.0, damage_amount, {}, 64.0, false)
+		_apply_action_hits("normal_attack", target_pos, 72.0, damage_amount, {}, 72.0, false)
 		return
 
 	if _vfx_tween and _vfx_tween.is_valid():
 		_vfx_tween.kill()
 
 	if vfx_anim_name.is_empty() or not vfx_anim.sprite_frames or not vfx_anim.sprite_frames.has_animation(vfx_anim_name):
-		_apply_action_hits("normal_attack", target_pos, 64.0, damage_amount, {}, 64.0, false)
+		_apply_action_hits("normal_attack", target_pos, 72.0, damage_amount, {}, 72.0, false)
 		_hide_vfx_immediate()
 		return
 
-	var travel_dist := start_pos.distance_to(target_pos)
-	var travel_time := travel_dist / maxf(100.0, normal_attack_vfx_travel_speed)
+	var safe_scale := _vfx_base_scale if _vfx_base_scale.length() > 0.05 else Vector2.ONE
 
+	_projectile_impact_playing = false
 	vfx_anim.z_index = vfx_z_index
 	vfx_anim.top_level = true
 	vfx_anim.global_position = start_pos
-	vfx_anim.scale = _vfx_base_scale
-	vfx_anim.modulate.a = 1.0
+	vfx_anim.scale = safe_scale
+	vfx_anim.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	vfx_anim.visible = true
-	vfx_anim.stop()
-	vfx_anim.speed_scale = maxf(0.1, action_anim_speed_scale)
 	vfx_anim.animation = vfx_anim_name
+	vfx_anim.stop()
 	vfx_anim.frame = 0
 
-	if travel_time <= 0.01:
-		vfx_anim.global_position = target_pos
-		vfx_anim.play(vfx_anim_name)
-		_apply_action_hits("normal_attack", target_pos, 64.0, damage_amount, {}, 64.0, false)
-		return
+	_projectile_active = true
+	_projectile_anim_name = vfx_anim_name
+	_projectile_target_pos = target_pos
+	_projectile_aim_target = aim_target
+	_projectile_damage = damage_amount
+	_projectile_hit_done = false
 
-	_vfx_tween = create_tween()
-	_vfx_tween.tween_property(vfx_anim, "global_position", target_pos, travel_time)
-	_vfx_tween.tween_callback(func() -> void:
-		if vfx_anim and is_instance_valid(vfx_anim):
-			vfx_anim.play(vfx_anim_name)
-		_apply_action_hits("normal_attack", target_pos, 64.0, damage_amount, {}, 64.0, false)
-	)
+	if start_pos.distance_to(target_pos) <= 4.0:
+		_finish_projectile_impact(target_pos)
 
 
 func _compute_deploy_position(action_range: float, use_center_area: bool = false, snap_to_enemy: bool = true, aim_target: Node2D = null) -> Vector2:
@@ -1228,6 +1688,16 @@ func _start_action(
 
 		_hit_instance_counter += 1
 		_hit_targets_in_current_action.clear()
+		_pending_normal_attack.clear()
+		_normal_attack_triggered_this_swing = false
+		_pending_skill_1.clear()
+		_skill_1_triggered_this_cast = false
+		_pending_skill_2.clear()
+		_skill_2_triggered_this_cast = false
+		_pending_skill_3.clear()
+		_skill_3_triggered_this_cast = false
+		_pending_skill_4.clear()
+		_skill_4_triggered_this_cast = false
 		is_acting = true
 		anim.stop()
 		anim.speed_scale = maxf(0.1, action_anim_speed_scale)
@@ -1245,12 +1715,33 @@ func _on_anim_frame_changed() -> void:
 	if not anim or not anim.sprite_frames or not is_acting:
 		return
 
-	if anim.animation.begins_with("seraph_normal_attack_") and not _holding_last_frame:
-		var last_idx := anim.sprite_frames.get_frame_count(anim.animation) - 1
-		if last_idx >= 0 and anim.frame == last_idx and normal_attack_last_frame_hold > 0.0:
-			_holding_last_frame = true
-			anim.pause()
-			_last_frame_hold_timer.start(normal_attack_last_frame_hold)
+	if anim.animation.begins_with("seraph_normal_attack_"):
+		var trigger_frame := _get_normal_attack_trigger_frame(anim.animation)
+		if not _normal_attack_triggered_this_swing and anim.frame >= trigger_frame:
+			_execute_pending_normal_attack()
+
+		if not _holding_last_frame:
+			var last_idx := anim.sprite_frames.get_frame_count(anim.animation) - 1
+			if last_idx >= 0 and anim.frame == last_idx and normal_attack_last_frame_hold > 0.0:
+				_holding_last_frame = true
+				anim.pause()
+				_last_frame_hold_timer.start(normal_attack_last_frame_hold)
+	elif anim.animation.begins_with("seraph_skill_1_"):
+		var s1_trigger_frame := _get_skill_1_trigger_frame(anim.animation)
+		if not _skill_1_triggered_this_cast and not _pending_skill_1.is_empty() and anim.frame >= s1_trigger_frame:
+			_execute_pending_skill_1()
+	elif anim.animation.begins_with("seraph_skill_2_"):
+		var s2_trigger_frame := _get_skill_2_trigger_frame(anim.animation)
+		if not _skill_2_triggered_this_cast and not _pending_skill_2.is_empty() and anim.frame >= s2_trigger_frame:
+			_execute_pending_skill_2()
+	elif anim.animation.begins_with("seraph_skill_3_"):
+		var s3_trigger_frame := _get_skill_3_trigger_frame(anim.animation)
+		if not _skill_3_triggered_this_cast and not _pending_skill_3.is_empty() and anim.frame >= s3_trigger_frame:
+			_execute_pending_skill_3()
+	elif anim.animation.begins_with("seraph_skill_4_"):
+		var s4_trigger_frame := _get_skill_4_trigger_frame(anim.animation)
+		if not _skill_4_triggered_this_cast and not _pending_skill_4.is_empty() and anim.frame >= s4_trigger_frame:
+			_execute_pending_skill_4()
 
 
 func _on_last_frame_hold_timeout() -> void:
@@ -1401,8 +1892,11 @@ func _play_vfx_at(vfx_anim_name: String, deploy_pos: Vector2, vfx_stay_override:
 		_hide_vfx_immediate()
 		return
 
+	_projectile_active = false
+	_projectile_impact_playing = false
 	var dir_vec := _get_facing_vector()
-	var effective_scale := _vfx_base_scale * maxf(0.1, vfx_scale_mult)
+	var base_sc := _vfx_base_scale if _vfx_base_scale.length() > 0.05 else Vector2.ONE
+	var effective_scale := base_sc * maxf(0.1, vfx_scale_mult)
 
 	vfx_anim.z_index = vfx_z_index
 	vfx_anim.top_level = true
@@ -1430,6 +1924,8 @@ func _play_vfx_at(vfx_anim_name: String, deploy_pos: Vector2, vfx_stay_override:
 
 
 func _hide_vfx_immediate() -> void:
+	_projectile_active = false
+	_projectile_impact_playing = false
 	if not vfx_anim:
 		return
 	if _vfx_tween and _vfx_tween.is_valid():
@@ -1445,12 +1941,30 @@ func _hide_vfx_immediate() -> void:
 
 
 func _on_vfx_animation_finished() -> void:
+	if _projectile_active:
+		if vfx_anim and is_instance_valid(vfx_anim):
+			vfx_anim.stop()
+			vfx_anim.frame = 0
+		return
+	if _projectile_impact_playing:
+		_hide_vfx_immediate()
+		return
 	if _vfx_tween and _vfx_tween.is_running():
 		return
 	_hide_vfx_immediate()
 
 
 func _on_animation_finished() -> void:
+	if anim and anim.animation.begins_with("seraph_normal_attack_") and not _normal_attack_triggered_this_swing:
+		_execute_pending_normal_attack()
+	elif anim and anim.animation.begins_with("seraph_skill_1_") and not _skill_1_triggered_this_cast:
+		_execute_pending_skill_1()
+	elif anim and anim.animation.begins_with("seraph_skill_2_") and not _skill_2_triggered_this_cast:
+		_execute_pending_skill_2()
+	elif anim and anim.animation.begins_with("seraph_skill_3_") and not _skill_3_triggered_this_cast:
+		_execute_pending_skill_3()
+	elif anim and anim.animation.begins_with("seraph_skill_4_") and not _skill_4_triggered_this_cast:
+		_execute_pending_skill_4()
 	if _holding_last_frame:
 		return
 	if is_acting:

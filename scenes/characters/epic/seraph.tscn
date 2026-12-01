@@ -11777,14 +11777,16 @@ seraph_data = ExtResource("23_iqhwc")
 damage_label_scene = ExtResource("23_5fnjq")
 buff_heal_label_scene = ExtResource("25_3ynlw")
 health_bar_scene = ExtResource("24_2quuo")
+camera_parent_path = NodePath("..")
 
 [node name="seraph" type="AnimatedSprite2D" parent="seraph" unique_id=989500873]
 sprite_frames = SubResource("SpriteFrames_kbgmg")
-animation = &"seraph_walk_west"
+animation = &"seraph_skill_4_west"
+frame = 13
 
 [node name="vfx" type="AnimatedSprite2D" parent="seraph" unique_id=288226214]
 sprite_frames = SubResource("SpriteFrames_u3fql")
-animation = &"vfx_skill_4"
+animation = &"vfx_skill_1"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="seraph" unique_id=1925971907]
 position = Vector2(-1, 44)

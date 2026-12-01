@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="SilverstormFrostData" format=3 uid="uid://has0qn27mcau"]
+
+[ext_resource type="Script" uid="uid://ciin7stbimsib" path="res://data/characters/silverstorm_frost_data.gd" id="1_owjuw"]
+
+[resource]
+script = ExtResource("1_owjuw")
+metadata/_custom_type_script = "uid://ciin7stbimsib"
