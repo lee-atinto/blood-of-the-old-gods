@@ -1,7 +1,7 @@
 [gd_scene format=4 uid="uid://dg4d8rmbeb4x5"]
 
 [ext_resource type="Texture2D" uid="uid://dg232yun4tvde" path="res://sprites/environment/tiles/forest_tile_02_more-earth.png" id="1_86bsr"]
-[ext_resource type="Script" uid="uid://dcl2yv2v0osqq" path="res://scripts/training_dummy/training_dummy.gd" id="2_g3pyx"]
+[ext_resource type="Script" uid="uid://dcl2yv2v0osqq" path="res://scripts/skill_preview/training_dummy.gd" id="2_g3pyx"]
 [ext_resource type="Texture2D" uid="uid://smistb7xenbj" path="res://sprites/monsters/demons/Crimson Parasitic/Animations/Idle/south-east/frame_000.png" id="2_vej24"]
 [ext_resource type="Texture2D" uid="uid://cd67k8ti3kgi1" path="res://sprites/monsters/demons/Crimson Parasitic/Animations/Idle/south-east/frame_001.png" id="3_lk431"]
 [ext_resource type="Texture2D" uid="uid://camlpmtjskbjj" path="res://sprites/monsters/demons/Crimson Parasitic/Animations/Idle/south-east/frame_002.png" id="4_div54"]
@@ -27,7 +27,7 @@
 [ext_resource type="Texture2D" uid="uid://dhxm7qikr3xbb" path="res://sprites/characters/epic/street assassin/animations/Death/east/frame_000.png" id="22_lqsus"]
 [ext_resource type="Texture2D" uid="uid://cp2m7tkmt1ryg" path="res://sprites/characters/epic/street assassin/animations/Idle/east/frame_002.png" id="23_e6dx4"]
 [ext_resource type="Texture2D" uid="uid://bhi5xprqmxkny" path="res://sprites/characters/epic/street assassin/animations/Death/east/frame_001.png" id="23_g3pyx"]
-[ext_resource type="Resource" uid="uid://cykjlmu6jffk5" path="res://resource/characters/street_assassin_data.tres" id="23_p0slt"]
+[ext_resource type="Resource" uid="uid://bwbbg0w3si0w6" path="res://resource/characters/street_assassin_data.tres" id="23_p0slt"]
 [ext_resource type="Texture2D" uid="uid://bn6lljaljym5b" path="res://sprites/characters/epic/street assassin/animations/Death/east/frame_002.png" id="24_iepn2"]
 [ext_resource type="Texture2D" uid="uid://n5vrhx1p5bjc" path="res://sprites/characters/epic/street assassin/animations/Idle/east/frame_003.png" id="24_q0gqf"]
 [ext_resource type="PackedScene" uid="uid://dyiti5r8b46i3" path="res://scenes/hud scene/mobile/health_bar.tscn" id="24_vlc2i"]

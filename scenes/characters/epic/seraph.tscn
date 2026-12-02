@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://dnje0q5f84vlm" path="res://scripts/characters/epic/seraph.gd" id="1_ex1fn"]
 [ext_resource type="Texture2D" uid="uid://dg232yun4tvde" path="res://sprites/environment/tiles/forest_tile_02_more-earth.png" id="1_pppkf"]
 [ext_resource type="Texture2D" uid="uid://htb5eouwo0jg" path="res://sprites/characters/epic/seraph/Animations/Death/east/frame_000.png" id="1_tdg54"]
-[ext_resource type="Script" uid="uid://dcl2yv2v0osqq" path="res://scripts/training_dummy/training_dummy.gd" id="2_u7tyc"]
+[ext_resource type="Script" uid="uid://dcl2yv2v0osqq" path="res://scripts/skill_preview/training_dummy.gd" id="2_u7tyc"]
 [ext_resource type="Texture2D" uid="uid://c5xa8c5a37r0w" path="res://sprites/characters/epic/seraph/Animations/Death/east/frame_001.png" id="2_yor3l"]
 [ext_resource type="Texture2D" uid="uid://smistb7xenbj" path="res://sprites/monsters/demons/Crimson Parasitic/Animations/Idle/south-east/frame_000.png" id="3_5fnjq"]
 [ext_resource type="Texture2D" uid="uid://db10kgct5bf11" path="res://sprites/characters/epic/seraph/Animations/Death/east/frame_002.png" id="3_ex1fn"]

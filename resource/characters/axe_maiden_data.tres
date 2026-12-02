@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="AxeMaidenData" format=3 uid="uid://bogvcxjbu5jyk"]
+
+[ext_resource type="Script" uid="uid://bxqlb4ifafv3w" path="res://data/characters/axe_maiden_data.gd" id="1_eq0vq"]
+
+[resource]
+script = ExtResource("1_eq0vq")
+metadata/_custom_type_script = "uid://bxqlb4ifafv3w"

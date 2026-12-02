@@ -3,7 +3,7 @@
 [ext_resource type="Texture2D" uid="uid://bxpaeme24r4d0" path="res://sprites/characters/epic/silverstorm frost/Animations/Death/east/frame_000.png" id="1_2n86s"]
 [ext_resource type="Script" uid="uid://clv5rln318h55" path="res://scripts/characters/epic/silverstorm_frost.gd" id="1_h5hvt"]
 [ext_resource type="Texture2D" uid="uid://dg232yun4tvde" path="res://sprites/environment/tiles/forest_tile_02_more-earth.png" id="1_hugh2"]
-[ext_resource type="Script" uid="uid://dcl2yv2v0osqq" path="res://scripts/training_dummy/training_dummy.gd" id="2_gcsu5"]
+[ext_resource type="Script" uid="uid://dcl2yv2v0osqq" path="res://scripts/skill_preview/training_dummy.gd" id="2_gcsu5"]
 [ext_resource type="Texture2D" uid="uid://bi4eb6k8oqq7k" path="res://sprites/characters/epic/silverstorm frost/Animations/Death/east/frame_001.png" id="2_n2isx"]
 [ext_resource type="Texture2D" uid="uid://smistb7xenbj" path="res://sprites/monsters/demons/Crimson Parasitic/Animations/Idle/south-east/frame_000.png" id="3_4earc"]
 [ext_resource type="Texture2D" uid="uid://cwpahn67gaah4" path="res://sprites/characters/epic/silverstorm frost/Animations/Death/east/frame_002.png" id="3_h5hvt"]

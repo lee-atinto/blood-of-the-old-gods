@@ -1192,7 +1192,6 @@
 [ext_resource type="Texture2D" uid="uid://djk2330ujvt70" path="res://sprites/characters/legendary/sanctuary guardian/VFX/sanctum-seal/frame_21.png" id="1189_jj8p1"]
 [ext_resource type="Texture2D" uid="uid://670n5t3umdwj" path="res://sprites/characters/legendary/sanctuary guardian/VFX/sanctum-seal/frame_22.png" id="1190_i3reb"]
 [ext_resource type="Texture2D" uid="uid://bh1rbbp7tu4w0" path="res://sprites/characters/legendary/sanctuary guardian/VFX/sanctum-seal/frame_23.png" id="1191_0hvj8"]
-[ext_resource type="Texture2D" uid="uid://fchecvdmq1x4" path="res://sprites/characters/legendary/sanctuary guardian/Art/9d3f8dfc-3350-4e39-bc6e-6278bea61df1__Fullart_01_Idle_Dark_Fantasy_v1.png" id="1192_sr42a"]
 [ext_resource type="PackedScene" uid="uid://b7peqkp2t1axm" path="res://scenes/hud scene/mobile/mobile_hud.tscn" id="1193_65uah"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_psrpf"]
@@ -5230,10 +5229,6 @@ animation = &"vfx_skill_5"
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1937425897]
 position = Vector2(0, 79)
 shape = SubResource("CircleShape2D_2pti2")
-
-[node name="legendary_icon_cover" type="Sprite2D" parent="." unique_id=1977307360]
-position = Vector2(-1992, -30)
-texture = ExtResource("1192_sr42a")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=273538036]
 zoom = Vector2(0.4, 0.4)
