@@ -16,9 +16,9 @@ extends Resource
 
 @export_group("Basic Attack (Normal & Hold)")
 @export var normal_attack_range := 90.0
-@export var normal_attack_damage := 25.0
-@export var hold_attack_range := 110.0
-@export var hold_attack_damage := 40.0
+@export var normal_attack_damage := 20.0
+@export var normal_hold_range := 110.0
+@export var normal_hold_damage := 35.0
 @export var hold_attack_threshold := 0.35
 @export var normal_attack_last_frame_hold := 0.0
 

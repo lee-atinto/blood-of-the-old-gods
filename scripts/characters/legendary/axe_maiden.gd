@@ -35,6 +35,28 @@ const BUFF_HEAL_LABEL_SCENE_PATHS: Array[String] = [
 	"res://ui/buff_heal_label.tscn"
 ]
 
+const NORMAL_ATTACK_TRIGGER_FRAMES: Dictionary = {
+	"east": 9,
+	"north": 9,
+	"north_east": 8,
+	"north_west": 8,
+	"south": 10,
+	"south_east": 9,
+	"south_west": 9,
+	"west": 9
+}
+
+const NORMAL_HOLD_ATTACK_TRIGGER_FRAMES: Dictionary = {
+	"east": 8,
+	"north": 8,
+	"north_east": 7,
+	"north_west": 7,
+	"south": 8,
+	"south_east": 10,
+	"south_west": 8,
+	"west": 8
+}
+
 @export var axe_maiden_data: Resource
 @export var damage_label_scene: PackedScene
 @export var buff_heal_label_scene: PackedScene
@@ -77,9 +99,9 @@ const BUFF_HEAL_LABEL_SCENE_PATHS: Array[String] = [
 
 @export_group("Basic Attack (Normal & Hold)")
 @export var normal_attack_range := 90.0
-@export var normal_attack_damage := 25.0
-@export var hold_attack_range := 110.0
-@export var hold_attack_damage := 40.0
+@export var normal_attack_damage := 20.0
+@export var normal_hold_range := 110.0
+@export var normal_hold_damage := 35.0
 @export var hold_attack_threshold := 0.35
 @export var normal_attack_last_frame_hold := 0.0
 
@@ -145,6 +167,11 @@ var _action_recovery_timer: Timer = null
 var _holding_last_frame := false
 var _hit_instance_counter := 0
 var _hit_targets_in_current_action: Dictionary = {}
+
+var _pending_normal_attack: Dictionary = {}
+var _normal_attack_triggered_this_swing := false
+var _pending_hold_attack: Dictionary = {}
+var _hold_attack_triggered_this_swing := false
 
 var _normal_button_held := false
 var _normal_button_hold_time := 0.0
@@ -219,10 +246,14 @@ func _apply_axe_maiden_data() -> void:
 		normal_attack_range = float(axe_maiden_data.normal_attack_range)
 	if "normal_attack_damage" in axe_maiden_data:
 		normal_attack_damage = float(axe_maiden_data.normal_attack_damage)
-	if "hold_attack_range" in axe_maiden_data:
-		hold_attack_range = float(axe_maiden_data.hold_attack_range)
-	if "hold_attack_damage" in axe_maiden_data:
-		hold_attack_damage = float(axe_maiden_data.hold_attack_damage)
+	if "normal_hold_range" in axe_maiden_data:
+		normal_hold_range = float(axe_maiden_data.normal_hold_range)
+	elif "hold_attack_range" in axe_maiden_data:
+		normal_hold_range = float(axe_maiden_data.hold_attack_range)
+	if "normal_hold_damage" in axe_maiden_data:
+		normal_hold_damage = float(axe_maiden_data.normal_hold_damage)
+	elif "hold_attack_damage" in axe_maiden_data:
+		normal_hold_damage = float(axe_maiden_data.hold_attack_damage)
 	if "hold_attack_threshold" in axe_maiden_data:
 		hold_attack_threshold = float(axe_maiden_data.hold_attack_threshold)
 	if "normal_attack_last_frame_hold" in axe_maiden_data:
@@ -865,6 +896,10 @@ func _begin_action_recovery(override_seconds: float = -1.0) -> void:
 
 func _finish_action_to_locomotion() -> void:
 	_holding_last_frame = false
+	_pending_normal_attack.clear()
+	_normal_attack_triggered_this_swing = false
+	_pending_hold_attack.clear()
+	_hold_attack_triggered_this_swing = false
 	is_acting = false
 	if is_dead:
 		return
@@ -1016,7 +1051,7 @@ func _play_locomotion(state: String) -> void:
 			anim.play(anim_name)
 
 
-# --- Basic Attack Button (Normal Tap & Hold) ---
+# --- Normal Attack Button (Click = Normal Attack, Hold = Normal Hold Attack) ---
 func on_normal_attack_button_pressed() -> void:
 	if is_dead:
 		return
@@ -1041,13 +1076,125 @@ func on_normal_attack_button_released() -> void:
 func trigger_normal_attack() -> void:
 	if is_acting or is_dead:
 		return
-	_start_action("basic", normal_attack_range, normal_attack_damage, {})
+
+	_apply_auto_aim_facing(normal_attack_range)
+	var anim_name := "axe_maiden_normal_attack_%s" % facing_dir
+
+	if not anim or not anim.sprite_frames or not anim.sprite_frames.has_animation(anim_name):
+		_hit_instance_counter += 1
+		_hit_targets_in_current_action.clear()
+		var fallback_pos := _compute_deploy_position(normal_attack_range)
+		_apply_action_hits("normal_attack", fallback_pos, normal_attack_range, normal_attack_damage, {})
+		return
+
+	_cancel_last_frame_hold()
+	if _action_recovery_timer and not _action_recovery_timer.is_stopped():
+		_action_recovery_timer.stop()
+
+	_hit_instance_counter += 1
+	_hit_targets_in_current_action.clear()
+	_pending_hold_attack.clear()
+	_hold_attack_triggered_this_swing = false
+	_normal_attack_triggered_this_swing = false
+	_pending_normal_attack = {
+		"anim_name": anim_name,
+		"action_range": normal_attack_range,
+		"damage_amount": normal_attack_damage
+	}
+
+	is_acting = true
+	anim.stop()
+	anim.speed_scale = maxf(0.1, action_anim_speed_scale)
+	anim.play(anim_name)
+
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 1:
+		_execute_pending_normal_attack()
+
+
+func _get_normal_attack_trigger_frame(anim_name: String) -> int:
+	var configured_frame := int(NORMAL_ATTACK_TRIGGER_FRAMES.get(facing_dir, 9))
+	if not anim or not anim.sprite_frames or not anim.sprite_frames.has_animation(anim_name):
+		return configured_frame
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 0:
+		return 0
+	return mini(configured_frame, frame_cnt - 1)
+
+
+func _execute_pending_normal_attack() -> void:
+	if _normal_attack_triggered_this_swing or _pending_normal_attack.is_empty():
+		return
+	_normal_attack_triggered_this_swing = true
+
+	var action_range := float(_pending_normal_attack.get("action_range", normal_attack_range))
+	var damage_amount := float(_pending_normal_attack.get("damage_amount", normal_attack_damage))
+	_pending_normal_attack.clear()
+
+	var deploy_pos := _compute_deploy_position(action_range)
+	_apply_action_hits("normal_attack", deploy_pos, action_range, damage_amount, {})
 
 
 func trigger_hold_attack() -> void:
 	if is_acting or is_dead:
 		return
-	_start_action("basic", hold_attack_range, hold_attack_damage, {})
+
+	_apply_auto_aim_facing(normal_hold_range)
+	var anim_name := "axe_maiden_normal_hold_attack_%s" % facing_dir
+
+	if not anim or not anim.sprite_frames or not anim.sprite_frames.has_animation(anim_name):
+		_hit_instance_counter += 1
+		_hit_targets_in_current_action.clear()
+		var fallback_pos := _compute_deploy_position(normal_hold_range)
+		_apply_action_hits("normal_hold_attack", fallback_pos, normal_hold_range, normal_hold_damage, {})
+		return
+
+	_cancel_last_frame_hold()
+	if _action_recovery_timer and not _action_recovery_timer.is_stopped():
+		_action_recovery_timer.stop()
+
+	_hit_instance_counter += 1
+	_hit_targets_in_current_action.clear()
+	_pending_normal_attack.clear()
+	_normal_attack_triggered_this_swing = false
+	_hold_attack_triggered_this_swing = false
+	_pending_hold_attack = {
+		"anim_name": anim_name,
+		"action_range": normal_hold_range,
+		"damage_amount": normal_hold_damage
+	}
+
+	is_acting = true
+	anim.stop()
+	anim.speed_scale = maxf(0.1, action_anim_speed_scale)
+	anim.play(anim_name)
+
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 1:
+		_execute_pending_hold_attack()
+
+
+func _get_normal_hold_attack_trigger_frame(anim_name: String) -> int:
+	var configured_frame := int(NORMAL_HOLD_ATTACK_TRIGGER_FRAMES.get(facing_dir, 8))
+	if not anim or not anim.sprite_frames or not anim.sprite_frames.has_animation(anim_name):
+		return configured_frame
+	var frame_cnt := anim.sprite_frames.get_frame_count(anim_name)
+	if frame_cnt <= 0:
+		return 0
+	return mini(configured_frame, frame_cnt - 1)
+
+
+func _execute_pending_hold_attack() -> void:
+	if _hold_attack_triggered_this_swing or _pending_hold_attack.is_empty():
+		return
+	_hold_attack_triggered_this_swing = true
+
+	var action_range := float(_pending_hold_attack.get("action_range", normal_hold_range))
+	var damage_amount := float(_pending_hold_attack.get("damage_amount", normal_hold_damage))
+	_pending_hold_attack.clear()
+
+	var deploy_pos := _compute_deploy_position(action_range)
+	_apply_action_hits("normal_hold_attack", deploy_pos, action_range, damage_amount, {})
 
 
 # --- Skills 1 to 5 ---
@@ -1144,12 +1291,29 @@ func _on_anim_frame_changed() -> void:
 	if not anim or not anim.sprite_frames or not is_acting:
 		return
 
-	if anim.animation.begins_with("axe_maiden_basic_") and not _holding_last_frame:
-		var last_idx := anim.sprite_frames.get_frame_count(anim.animation) - 1
-		if last_idx >= 0 and anim.frame == last_idx and normal_attack_last_frame_hold > 0.0:
-			_holding_last_frame = true
-			anim.pause()
-			_last_frame_hold_timer.start(normal_attack_last_frame_hold)
+	if anim.animation.begins_with("axe_maiden_normal_attack_"):
+		var trigger_frame := _get_normal_attack_trigger_frame(anim.animation)
+		if not _normal_attack_triggered_this_swing and not _pending_normal_attack.is_empty() and anim.frame >= trigger_frame:
+			_execute_pending_normal_attack()
+
+		if not _holding_last_frame:
+			var last_idx := anim.sprite_frames.get_frame_count(anim.animation) - 1
+			if last_idx >= 0 and anim.frame == last_idx and normal_attack_last_frame_hold > 0.0:
+				_holding_last_frame = true
+				anim.pause()
+				_last_frame_hold_timer.start(normal_attack_last_frame_hold)
+
+	elif anim.animation.begins_with("axe_maiden_normal_hold_attack_"):
+		var hold_trigger_frame := _get_normal_hold_attack_trigger_frame(anim.animation)
+		if not _hold_attack_triggered_this_swing and not _pending_hold_attack.is_empty() and anim.frame >= hold_trigger_frame:
+			_execute_pending_hold_attack()
+
+		if not _holding_last_frame:
+			var last_idx := anim.sprite_frames.get_frame_count(anim.animation) - 1
+			if last_idx >= 0 and anim.frame == last_idx and normal_attack_last_frame_hold > 0.0:
+				_holding_last_frame = true
+				anim.pause()
+				_last_frame_hold_timer.start(normal_attack_last_frame_hold)
 
 
 func _on_last_frame_hold_timeout() -> void:
@@ -1219,6 +1383,11 @@ func _find_enemies_for_action(deploy_pos: Vector2, action_range: float) -> Array
 
 
 func _on_animation_finished() -> void:
+	if anim and anim.animation.begins_with("axe_maiden_normal_attack_") and not _normal_attack_triggered_this_swing:
+		_execute_pending_normal_attack()
+	elif anim and anim.animation.begins_with("axe_maiden_normal_hold_attack_") and not _hold_attack_triggered_this_swing:
+		_execute_pending_hold_attack()
+
 	if is_dead and anim and anim.animation.begins_with("axe_maiden_death_"):
 		anim.pause()
 		return

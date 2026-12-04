@@ -7,14 +7,37 @@ script = ExtResource("1_5v2md")
 
 [node name="Control" type="Control" parent="." unique_id=1153399677]
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="tap_navbar" type="Control" parent="Control" unique_id=1180711452]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 50.0
+grow_horizontal = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="Control/tap_navbar" unique_id=274114331]
+layout_mode = 0
 offset_right = 40.0
 offset_bottom = 40.0
+theme_override_constants/separation = 10
+
+[node name="hero_cards" type="Button" parent="Control/tap_navbar/HBoxContainer" unique_id=1965461292]
+layout_mode = 2
+text = "heroes"
 
 [node name="joystick" type="Control" parent="Control" unique_id=540691128]
-anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -173.0
+offset_right = 197.0
+grow_vertical = 0
 
 [node name="base_ring" type="TextureRect" parent="Control/joystick" unique_id=1378791379]
 layout_mode = 0
@@ -26,17 +49,83 @@ layout_mode = 0
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="Control" type="Control" parent="Control" unique_id=718403565]
-anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
+[node name="button_skills" type="Control" parent="Control" unique_id=718403565]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -197.0
+offset_top = -173.0
+grow_horizontal = 0
+grow_vertical = 0
 
-[node name="attack_button" type="TouchScreenButton" parent="Control/Control" unique_id=888846232]
+[node name="attack_button" type="TouchScreenButton" parent="Control/button_skills" unique_id=888846232]
+position = Vector2(89, 154)
 
-[node name="skill_1_button" type="TouchScreenButton" parent="Control/Control" unique_id=1127745504]
+[node name="skill_1_button" type="TouchScreenButton" parent="Control/button_skills" unique_id=1127745504]
+position = Vector2(108, 122)
 
-[node name="skill_2_button" type="TouchScreenButton" parent="Control/Control" unique_id=1442803090]
+[node name="skill_2_button" type="TouchScreenButton" parent="Control/button_skills" unique_id=1442803090]
+position = Vector2(136, 94)
 
-[node name="skill_3_button" type="TouchScreenButton" parent="Control/Control" unique_id=1484659248]
+[node name="skill_3_button" type="TouchScreenButton" parent="Control/button_skills" unique_id=1484659248]
+position = Vector2(172, 81)
 
-[node name="skill_4_button" type="TouchScreenButton" parent="Control/Control" unique_id=1506132068]
+[node name="skill_4_button" type="TouchScreenButton" parent="Control/button_skills" unique_id=1506132068]
+position = Vector2(89, 154)
+
+[node name="skill_5_button" type="TouchScreenButton" parent="Control/button_skills" unique_id=1444708104]
+position = Vector2(108, 122)
+
+[node name="skill_6_button" type="TouchScreenButton" parent="Control/button_skills" unique_id=501360731]
+position = Vector2(136, 94)
+
+[node name="skill_7_button" type="TouchScreenButton" parent="Control/button_skills" unique_id=337509937]
+position = Vector2(172, 81)
+
+[node name="switch_button" type="TouchScreenButton" parent="Control/button_skills" unique_id=1211560755]
+position = Vector2(160, 137)
+
+[node name="cards" type="Control" parent="Control" unique_id=1707179543]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="Control/cards" unique_id=1156012095]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 25
+theme_override_constants/margin_top = 25
+theme_override_constants/margin_right = 25
+theme_override_constants/margin_bottom = 25
+
+[node name="PanelContainer" type="PanelContainer" parent="Control/cards/MarginContainer" unique_id=1004493846]
+layout_mode = 2
+
+[node name="VBoxContainer2" type="VBoxContainer" parent="Control/cards/MarginContainer/PanelContainer" unique_id=1146768779]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Control/cards/MarginContainer/PanelContainer/VBoxContainer2" unique_id=1243869938]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+
+[node name="close_button" type="Button" parent="Control/cards/MarginContainer/PanelContainer/VBoxContainer2/VBoxContainer" unique_id=178125612]
+layout_mode = 2
+text = "close"
+
+[node name="GridContainer" type="GridContainer" parent="Control/cards/MarginContainer/PanelContainer/VBoxContainer2" unique_id=613105011]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+
+[node name="hero" type="Sprite2D" parent="Control/cards/MarginContainer/PanelContainer/VBoxContainer2/GridContainer" unique_id=437490241]
