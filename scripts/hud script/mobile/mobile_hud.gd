@@ -1,12 +1,37 @@
 extends CanvasLayer
 
 signal skill_page_changed(page_index: int, total_pages: int)
+signal hero_selected(hero_name: String, hero_node: Node)
 
 @export var player: CharacterBody2D
 @export var max_drag_radius := 65.0
 @export var deadzone := 0.12
 @export var hold_attack_threshold := 0.35
 @export var visible_skill_slots := 4
+@export var close_cards_on_hero_select := true
+
+const HERO_CARD_SPECS: Array[Dictionary] = [
+	{
+		"key": "seraph",
+		"label": "Seraph",
+		"files": ["seraph-card.png", "seraph_card.png"]
+	},
+	{
+		"key": "silverstorm_frost",
+		"label": "Silver Storm Frost",
+		"files": ["silver-storm-frost-card.png", "silver_storm_frost_card.png"]
+	},
+	{
+		"key": "street_assassin",
+		"label": "Street Assassin",
+		"files": ["street-assassin.png", "street_assassin.png", "street-assassin-card.png"]
+	},
+	{
+		"key": "axe_maiden",
+		"label": "Axe Maiden",
+		"files": ["axe-maiden.png", "axe_maiden.png", "axe-maiden-card.png"]
+	}
+]
 
 var hud_root: Control
 var joystick_zone: Control
@@ -17,6 +42,7 @@ var tap_navbar: Control
 var hero_cards_btn: BaseButton
 var cards_panel: Control
 var close_cards_btn: BaseButton
+var hero_grid: Container
 
 var action_cluster: Control
 var attack_btn: TouchScreenButton
@@ -79,6 +105,7 @@ func _ready() -> void:
 
 	_resolve_nodes()
 	_build_visuals()
+	_build_hero_card_buttons()
 	_apply_positions()
 	call_deferred("_apply_positions")
 	_reset_knob()
@@ -355,6 +382,10 @@ func _resolve_nodes() -> void:
 				close_cards_btn.visible = true
 				close_cards_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 
+			hero_grid = cards_panel.get_node_or_null("PanelContainer/GridContainer") as Container
+			if not hero_grid:
+				hero_grid = cards_panel.find_child("GridContainer", true, false) as Container
+
 	action_cluster = find_child("button_skills", true, false) as Control
 	if not action_cluster:
 		action_cluster = find_child("action_cluster", true, false) as Control
@@ -411,6 +442,101 @@ func _find_or_create_button(btn_name: String) -> TouchScreenButton:
 	found.modulate = Color.WHITE
 	found.self_modulate = Color.WHITE
 	return found
+
+
+func _find_texture_by_names(candidates: Array) -> Texture2D:
+	var dir_paths: Array[String] = ["res://"]
+	while not dir_paths.is_empty():
+		var cur_dir: String = dir_paths.pop_back()
+		var d := DirAccess.open(cur_dir)
+		if not d:
+			continue
+		d.list_dir_begin()
+		var entry := d.get_next()
+		while entry != "":
+			if entry.begins_with("."):
+				entry = d.get_next()
+				continue
+			var full_path := cur_dir.path_join(entry)
+			if d.current_is_dir():
+				dir_paths.append(full_path)
+			else:
+				var lower_entry := entry.to_lower()
+				for cand in candidates:
+					if lower_entry == String(cand).to_lower():
+						if ResourceLoader.exists(full_path):
+							var loaded := ResourceLoader.load(full_path)
+							if loaded is Texture2D:
+								return loaded as Texture2D
+			entry = d.get_next()
+		d.list_dir_end()
+	return null
+
+
+func _build_hero_card_buttons() -> void:
+	if not hero_grid or not is_instance_valid(hero_grid):
+		return
+
+	if hero_grid is GridContainer:
+		(hero_grid as GridContainer).add_theme_constant_override("h_separation", 12)
+
+	var template_btn: Button = null
+	for existing in hero_grid.get_children():
+		if existing is Button and template_btn == null:
+			template_btn = existing as Button
+		existing.queue_free()
+
+	for spec in HERO_CARD_SPECS:
+		var hero_key := String(spec.get("key", "hero"))
+		var hero_label := String(spec.get("label", hero_key))
+		var file_list: Array = spec.get("files", [])
+		var tex := _find_texture_by_names(file_list)
+
+		var btn := Button.new()
+		btn.name = "card_%s" % hero_key
+		btn.custom_minimum_size = Vector2(145.0, 155.0)
+		btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		btn.set_meta("hero_key", hero_key)
+
+		if template_btn and is_instance_valid(template_btn):
+			btn.flat = template_btn.flat
+			if template_btn.theme:
+				btn.theme = template_btn.theme
+		elif hero_cards_btn and is_instance_valid(hero_cards_btn) and "flat" in hero_cards_btn:
+			btn.flat = hero_cards_btn.flat
+
+		var vbox := VBoxContainer.new()
+		vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vbox.offset_left = 4.0
+		vbox.offset_top = 4.0
+		vbox.offset_right = -4.0
+		vbox.offset_bottom = -4.0
+		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(vbox)
+
+		var art := TextureRect.new()
+		art.name = "CardArt"
+		art.texture = tex
+		art.custom_minimum_size = Vector2(0.0, 112.0)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_child(art)
+
+		var lbl := Label.new()
+		lbl.name = "CardLabel"
+		lbl.text = hero_label
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_child(lbl)
+
+		btn.pressed.connect(_on_hero_card_selected.bind(btn))
+		hero_grid.add_child(btn)
 
 
 func _build_visuals() -> void:
@@ -660,6 +786,29 @@ func _on_hero_cards_pressed() -> void:
 
 func _on_close_cards_pressed() -> void:
 	if cards_panel and is_instance_valid(cards_panel):
+		cards_panel.visible = false
+
+
+func _on_hero_card_selected(hero_node: Node) -> void:
+	if not hero_node or not is_instance_valid(hero_node):
+		return
+
+	var h_key := String(hero_node.get_meta("hero_key", hero_node.name))
+	hero_selected.emit(h_key, hero_node)
+
+	for target in [player, get_parent()]:
+		if target and is_instance_valid(target):
+			if target.has_method("select_hero"):
+				target.call("select_hero", h_key)
+				break
+			elif target.has_method("switch_hero"):
+				target.call("switch_hero", h_key)
+				break
+			elif target.has_method("set_hero"):
+				target.call("set_hero", h_key)
+				break
+
+	if close_cards_on_hero_select and cards_panel and is_instance_valid(cards_panel):
 		cards_panel.visible = false
 
 
