@@ -10198,6 +10198,7 @@ animations = [{
 }]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_b0qn0"]
+radius = 25.0
 
 [node name="axe_maiden" type="CharacterBody2D" unique_id=801329019]
 script = ExtResource("1_8gthe")
@@ -10209,9 +10210,12 @@ health_bar_scene = ExtResource("5_bpc32")
 [node name="axe_maiden" type="AnimatedSprite2D" parent="." unique_id=1167675375]
 position = Vector2(0, -1)
 sprite_frames = SubResource("SpriteFrames_v7ep6")
-animation = &"axe_maiden_normal_hold_attack_west"
+animation = &"axe_maiden_skill_5_south"
+frame = 15
+frame_progress = 1.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=422478726]
+position = Vector2(0, 44)
 shape = SubResource("CircleShape2D_b0qn0")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1918978334]
