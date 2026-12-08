@@ -33,6 +33,8 @@ folder_colors={
 "res://sprites/companion/epic/": "purple",
 "res://sprites/companion/legendary/": "yellow",
 "res://sprites/companion/mythic/": "red",
+"res://sprites/monsters/epic/": "purple",
+"res://sprites/monsters/normal/": "gray",
 "res://sprites/pets/epic/": "purple",
 "res://sprites/pets/legendary/": "yellow",
 "res://sprites/pets/mythic/": "red"
