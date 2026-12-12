@@ -9,12 +9,15 @@ signal died
 @export var monster_name: String = "corrupted boar"
 @export var max_health: int = 100
 @export var damage: int = 10
-@export var alert_range: float = 55.0
+@export var range_alert: float = 280.0
+@export var alert_duration: float = 5.0
 
-@export_group("Movement & Patrol")
+@export_group("Movement & Free Patrol")
 @export var patrol_speed: float = 65.0
-@export var patrol_distance: float = 80.0
-@export var patrol_wait_time: float = 1.0
+@export var patrol_distance: float = 320.0
+@export var patrol_wait_min: float = 1.0
+@export var patrol_wait_max: float = 2.5
+@export var max_patrol_move_time: float = 5.0
 @export var run_speed: float = 130.0
 @export var use_gravity: bool = false
 
@@ -31,6 +34,7 @@ signal died
 @export var z_index_max: int = 1000
 
 const ANIM_PREFIX := "corrupted_boar"
+const TARGET_GROUPS: Array[String] = ["player", "players", "hero", "heroes", "party"]
 
 const DIRECTIONS_8: Array[Vector2] = [
 	Vector2(1, 0),     # east
@@ -56,6 +60,7 @@ const DIR_SUFFIXES_8: Array[String] = [
 
 enum State {
 	IDLE,
+	IDLE_EAT,
 	PATROL,
 	ALERT,
 	CHASE,
@@ -71,6 +76,7 @@ var _spawn_pos: Vector2 = Vector2.ZERO
 var _patrol_target: Vector2 = Vector2.ZERO
 var _target: Node2D = null
 var _state_timer: float = 0.0
+var _patrol_move_timer: float = 0.0
 var _health_bar_instance: Node = null
 var _anim_player: AnimationPlayer = null
 var _anim_sprite: AnimatedSprite2D = null
@@ -84,8 +90,8 @@ func _ready() -> void:
 	_apply_resource_data()
 	health = max_health
 	_spawn_pos = global_position
-	_pick_new_patrol_target()
 	_find_animation_nodes()
+	_pick_new_patrol_target()
 	_setup_health_bar()
 	_update_z_index()
 	_refresh_health_bar()
@@ -98,11 +104,14 @@ func _apply_resource_data() -> void:
 	monster_name = data.monster_name
 	max_health = data.max_health
 	damage = data.damage
-	alert_range = data.alert_range
-	if "patrol_speed" in data:
-		patrol_speed = data.patrol_speed
-	if "chase_speed" in data:
-		run_speed = data.chase_speed
+	if "range_alert" in data and float(data.range_alert) > 0.0:
+		range_alert = float(data.range_alert)
+	elif "alert_range" in data and float(data.alert_range) > 0.0:
+		range_alert = float(data.alert_range)
+	if "patrol_speed" in data and float(data.patrol_speed) > 0.0:
+		patrol_speed = float(data.patrol_speed)
+	if "chase_speed" in data and float(data.chase_speed) > 0.0:
+		run_speed = float(data.chase_speed)
 	if "use_gravity" in data:
 		use_gravity = data.use_gravity
 
@@ -209,8 +218,10 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.IDLE:
 			_process_idle(delta)
+		State.IDLE_EAT:
+			_process_idle_eat(delta)
 		State.PATROL:
-			_process_patrol()
+			_process_patrol(delta)
 		State.ALERT:
 			_process_alert(delta)
 		State.CHASE:
@@ -227,42 +238,88 @@ func _physics_process(delta: float) -> void:
 
 func _pick_new_patrol_target() -> void:
 	var angle := randf() * TAU
-	var dist := randf_range(patrol_distance * 0.4, patrol_distance)
-	_patrol_target = _spawn_pos + Vector2(cos(angle), sin(angle)) * dist
+	var min_r := patrol_distance * 0.35
+	var r := sqrt(randf()) * (patrol_distance - min_r) + min_r
+	var base_origin := _spawn_pos if global_position.distance_to(_spawn_pos) <= patrol_distance * 1.4 else global_position
+	_patrol_target = base_origin + Vector2(cos(angle), sin(angle)) * r
+	_patrol_move_timer = max_patrol_move_time
+
+
+func _choose_random_stop_state() -> void:
+	velocity = Vector2.ZERO
+	_state_timer = randf_range(patrol_wait_min, patrol_wait_max)
+	if randf() < 0.5:
+		state = State.IDLE
+		_play_anim("idle", facing_dir)
+	else:
+		state = State.IDLE_EAT
+		_play_anim("idle_eat", facing_dir)
+
+
+func _resolve_spatial_node(node: Node) -> Node2D:
+	if node == null or node == self or is_queued_for_deletion():
+		return null
+	if node is Node2D:
+		return node as Node2D
+	var cur := node.get_parent()
+	while cur != null:
+		if cur is Node2D and cur != self:
+			return cur as Node2D
+		cur = cur.get_parent()
+	for child in node.get_children():
+		if child is Node2D and child != self:
+			return child as Node2D
+	return null
+
+
+func _find_player_in_range_alert(max_alert_dist: float) -> Node2D:
+	var best_player: Node2D = null
+	var best_dist := max_alert_dist
+	var seen_ids := {}
+
+	for grp in TARGET_GROUPS:
+		for node in get_tree().get_nodes_in_group(grp):
+			var spatial := _resolve_spatial_node(node)
+			if spatial == null:
+				continue
+			var id := spatial.get_instance_id()
+			if seen_ids.has(id):
+				continue
+			seen_ids[id] = true
+			var d := global_position.distance_to(spatial.global_position)
+			if d <= best_dist:
+				best_dist = d
+				best_player = spatial
+
+	return best_player
 
 
 func _update_target_detection() -> void:
-	if state == State.HURT or state == State.ATTACK:
+	if state == State.HURT or state == State.ATTACK or state == State.ALERT:
 		return
 
-	var candidate := _find_player_in_range()
-	if candidate != null:
-		if _target != candidate:
+	var alert_dist := maxf(range_alert, 1.0)
+	var candidate := _find_player_in_range_alert(alert_dist)
+
+	if state == State.CHASE:
+		if candidate == null or not is_instance_valid(candidate):
+			var still_near := _find_player_in_range_alert(alert_dist * 1.4)
+			if still_near == null:
+				_target = null
+				_spawn_pos = global_position
+				_pick_new_patrol_target()
+				state = State.PATROL
+			else:
+				_target = still_near
+		else:
 			_target = candidate
-			_enter_alert()
-		elif state == State.IDLE or state == State.PATROL:
-			state = State.CHASE
+		return
+
+	if candidate != null:
+		_target = candidate
+		_enter_alert()
 	else:
-		if _target != null and not is_instance_valid(_target):
-			_target = null
-		if _target != null and global_position.distance_to(_target.global_position) > alert_range * 1.5:
-			_target = null
-			_spawn_pos = global_position
-			_pick_new_patrol_target()
-			state = State.PATROL
-
-
-func _find_player_in_range() -> Node2D:
-	if _target and is_instance_valid(_target):
-		if global_position.distance_to(_target.global_position) <= alert_range * 1.35:
-			return _target
-
-	for node in get_tree().get_nodes_in_group("player"):
-		if node is Node2D:
-			var n2d := node as Node2D
-			if global_position.distance_to(n2d.global_position) <= alert_range:
-				return n2d
-	return null
+		_target = null
 
 
 func _process_idle(delta: float) -> void:
@@ -274,13 +331,20 @@ func _process_idle(delta: float) -> void:
 		state = State.PATROL
 
 
-func _process_patrol() -> void:
+func _process_idle_eat(delta: float) -> void:
+	velocity = Vector2.ZERO
+	_play_anim("idle_eat", facing_dir)
+	_state_timer -= delta
+	if _state_timer <= 0.0:
+		_pick_new_patrol_target()
+		state = State.PATROL
+
+
+func _process_patrol(delta: float) -> void:
+	_patrol_move_timer -= delta
 	var to_target := _patrol_target - global_position
-	if to_target.length() <= 4.0:
-		velocity = Vector2.ZERO
-		_state_timer = patrol_wait_time
-		state = State.IDLE
-		_play_anim("idle", facing_dir)
+	if to_target.length() <= 5.0 or _patrol_move_timer <= 0.0:
+		_choose_random_stop_state()
 		return
 
 	var move_dir := to_target.normalized()
@@ -291,10 +355,12 @@ func _process_patrol() -> void:
 
 func _enter_alert() -> void:
 	state = State.ALERT
-	_state_timer = 0.45
+	_state_timer = alert_duration
 	velocity = Vector2.ZERO
 	if _target and is_instance_valid(_target):
-		facing_dir = (_target.global_position - global_position).normalized()
+		var delta_pos := _target.global_position - global_position
+		if delta_pos.length() > 0.001:
+			facing_dir = delta_pos.normalized()
 	_play_anim("idle_alert", facing_dir)
 	alerted.emit(_target)
 
@@ -302,11 +368,20 @@ func _enter_alert() -> void:
 func _process_alert(delta: float) -> void:
 	velocity = Vector2.ZERO
 	if _target and is_instance_valid(_target):
-		facing_dir = (_target.global_position - global_position).normalized()
+		var delta_pos := _target.global_position - global_position
+		if delta_pos.length() > 0.001:
+			facing_dir = delta_pos.normalized()
+
 	_play_anim("idle_alert", facing_dir)
 	_state_timer -= delta
+
 	if _state_timer <= 0.0:
-		state = State.CHASE if (_target and is_instance_valid(_target)) else State.PATROL
+		if _target and is_instance_valid(_target):
+			state = State.CHASE
+		else:
+			_target = null
+			_pick_new_patrol_target()
+			state = State.PATROL
 
 
 func _process_chase() -> void:

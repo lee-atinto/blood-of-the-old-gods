@@ -7040,6 +7040,7 @@ script = ExtResource("1_h3tta")
 data = SubResource("Resource_marow")
 damage_label_scene = ExtResource("3_k6wkn")
 health_bar_scene = ExtResource("4_0o608")
+auto_z_index = false
 
 [node name="corrupted_boar" type="AnimatedSprite2D" parent="." unique_id=1736404171]
 sprite_frames = SubResource("SpriteFrames_hsgvs")

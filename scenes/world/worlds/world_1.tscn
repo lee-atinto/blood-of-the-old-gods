@@ -9,7 +9,6 @@
 [ext_resource type="Texture2D" uid="uid://b52vh30hwrm8m" path="res://sprites/environment/overlays/forest_overlay_10.png" id="6_esskd"]
 [ext_resource type="Texture2D" uid="uid://cnusnm0m81fur" path="res://sprites/environment/overlays/forest_overlay_26.png" id="7_8opm7"]
 [ext_resource type="PackedScene" uid="uid://c808gqq0al3tb" path="res://scenes/characters/legendary/axe_maiden.tscn" id="9_kdcla"]
-[ext_resource type="PackedScene" uid="uid://bynrv5fn4wy6v" path="res://scenes/monsters/normal/corrupted_boar.tscn" id="10_e140f"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_w715y"]
 texture = ExtResource("1_4weof")
@@ -16521,8 +16520,3 @@ texture = ExtResource("7_8opm7")
 
 [node name="axe_maiden" parent="." unique_id=801329019 instance=ExtResource("9_kdcla")]
 camera_parent_path = NodePath(".")
-
-[node name="corrupted_boar" parent="." unique_id=1566027868 instance=ExtResource("10_e140f")]
-position = Vector2(442, -55)
-anim_player_path = NodePath("../axe_maiden")
-animated_sprite_path = NodePath("..")
