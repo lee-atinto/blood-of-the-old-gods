@@ -9,6 +9,11 @@
 [ext_resource type="Texture2D" uid="uid://b52vh30hwrm8m" path="res://sprites/environment/overlays/forest_overlay_10.png" id="6_esskd"]
 [ext_resource type="Texture2D" uid="uid://cnusnm0m81fur" path="res://sprites/environment/overlays/forest_overlay_26.png" id="7_8opm7"]
 [ext_resource type="PackedScene" uid="uid://c808gqq0al3tb" path="res://scenes/characters/legendary/axe_maiden.tscn" id="9_kdcla"]
+[ext_resource type="PackedScene" uid="uid://fhuya04bkr4b" path="res://scenes/monsters/normal/corrupted_bear.tscn" id="10_w715y"]
+[ext_resource type="PackedScene" uid="uid://bynrv5fn4wy6v" path="res://scenes/monsters/normal/corrupted_boar.tscn" id="11_svuxt"]
+[ext_resource type="PackedScene" uid="uid://cssapv2070ejx" path="res://scenes/monsters/normal/corrupted_wolf.tscn" id="12_460hv"]
+[ext_resource type="PackedScene" uid="uid://d4isrxug8biku" path="res://scenes/monsters/normal/fungal_tree.tscn" id="13_j2n3s"]
+[ext_resource type="PackedScene" uid="uid://b8h1ojffrx2dn" path="res://scenes/monsters/normal/sacred_treant.tscn" id="14_ildy1"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_w715y"]
 texture = ExtResource("1_4weof")
@@ -16520,3 +16525,18 @@ texture = ExtResource("7_8opm7")
 
 [node name="axe_maiden" parent="." unique_id=801329019 instance=ExtResource("9_kdcla")]
 camera_parent_path = NodePath(".")
+
+[node name="corrupted_bear" parent="." unique_id=853292420 instance=ExtResource("10_w715y")]
+position = Vector2(141, 492)
+
+[node name="corrupted_boar" parent="." unique_id=1566027868 instance=ExtResource("11_svuxt")]
+position = Vector2(-437, 157)
+
+[node name="corrupted_wolf" parent="." unique_id=1241958872 instance=ExtResource("12_460hv")]
+position = Vector2(608, -389)
+
+[node name="fungal_tree" parent="." unique_id=877324387 instance=ExtResource("13_j2n3s")]
+position = Vector2(-307, -470)
+
+[node name="sacred_treant" parent="." unique_id=1971055274 instance=ExtResource("14_ildy1")]
+position = Vector2(157, -569)

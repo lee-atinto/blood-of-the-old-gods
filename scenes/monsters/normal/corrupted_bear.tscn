@@ -2,7 +2,9 @@
 
 [ext_resource type="Script" uid="uid://5t1ie7pksrph" path="res://scripts/monsters/normal/corrupted_bear.gd" id="1_e44x6"]
 [ext_resource type="Texture2D" uid="uid://k7ibdr8uc47k" path="res://sprites/monsters/normal/corrupted-forest-bear/spritesheets/death.png" id="1_vdnvs"]
+[ext_resource type="PackedScene" uid="uid://2lmew45evake" path="res://scenes/hud scene/mobile/damage_label.tscn" id="2_dtphg"]
 [ext_resource type="Texture2D" uid="uid://2aigrna22spo" path="res://sprites/monsters/normal/corrupted-forest-bear/spritesheets/hit.png" id="2_e44x6"]
+[ext_resource type="PackedScene" uid="uid://dyiti5r8b46i3" path="res://scenes/hud scene/mobile/health_bar.tscn" id="3_35opw"]
 [ext_resource type="Texture2D" uid="uid://bdbytdsjb4dd4" path="res://sprites/monsters/normal/corrupted-forest-bear/spritesheets/idle-alert.png" id="3_tx36g"]
 [ext_resource type="Texture2D" uid="uid://dmgvcygf6d3ue" path="res://sprites/monsters/normal/corrupted-forest-bear/spritesheets/idle.png" id="4_dtphg"]
 [ext_resource type="Texture2D" uid="uid://dowe6qsn671ap" path="res://sprites/monsters/normal/corrupted-forest-bear/spritesheets/idle-eat.png" id="5_35opw"]
@@ -7184,6 +7186,8 @@ radius = 40.04997
 
 [node name="corrupted_bear" type="CharacterBody2D" unique_id=853292420]
 script = ExtResource("1_e44x6")
+damage_label_scene = ExtResource("2_dtphg")
+health_bar_scene = ExtResource("3_35opw")
 
 [node name="corrupted_bear" type="AnimatedSprite2D" parent="." unique_id=1443604594]
 sprite_frames = SubResource("SpriteFrames_fm07t")

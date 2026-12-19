@@ -3,7 +3,9 @@
 [ext_resource type="Texture2D" uid="uid://c1lcoshb0qq60" path="res://sprites/monsters/normal/sacred-forest-treant/spritesheets/awaken.png" id="1_hwey1"]
 [ext_resource type="Script" uid="uid://cp5hqpj73eled" path="res://scripts/monsters/normal/sacred_treant.gd" id="1_tnvnh"]
 [ext_resource type="Texture2D" uid="uid://bg8eewlggjomg" path="res://sprites/monsters/normal/sacred-forest-treant/spritesheets/death.png" id="2_tnvnh"]
+[ext_resource type="PackedScene" uid="uid://2lmew45evake" path="res://scenes/hud scene/mobile/damage_label.tscn" id="2_yqdin"]
 [ext_resource type="Texture2D" uid="uid://c3smg8n27xdfe" path="res://sprites/monsters/normal/sacred-forest-treant/spritesheets/hit.png" id="3_bpbb4"]
+[ext_resource type="PackedScene" uid="uid://dyiti5r8b46i3" path="res://scenes/hud scene/mobile/health_bar.tscn" id="3_tgf3y"]
 [ext_resource type="Texture2D" uid="uid://dueg5gki4ragh" path="res://sprites/monsters/normal/sacred-forest-treant/spritesheets/idle-alert.png" id="4_yqdin"]
 [ext_resource type="Texture2D" uid="uid://45w3xwf3owkf" path="res://sprites/monsters/normal/sacred-forest-treant/spritesheets/idle.png" id="5_tgf3y"]
 [ext_resource type="Texture2D" uid="uid://cr7tp6vckysgg" path="res://sprites/monsters/normal/sacred-forest-treant/spritesheets/attack.png" id="6_2ui5u"]
@@ -5789,15 +5791,18 @@ animations = [{
 }]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_lb65o"]
-radius = 28.0
+radius = 51.088158
 
 [node name="sacred_treant" type="CharacterBody2D" unique_id=1971055274]
 script = ExtResource("1_tnvnh")
+damage_label_scene = ExtResource("2_yqdin")
+health_bar_scene = ExtResource("3_tgf3y")
 
 [node name="sacred_treant" type="AnimatedSprite2D" parent="." unique_id=2123348920]
+scale = Vector2(1.5, 1.5)
 sprite_frames = SubResource("SpriteFrames_1hpi1")
 animation = &"sacred_treant_death_south_east"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1643493402]
-position = Vector2(0, 48)
+position = Vector2(0, 74)
 shape = SubResource("CircleShape2D_lb65o")

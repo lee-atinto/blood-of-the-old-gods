@@ -3,6 +3,8 @@
 [ext_resource type="Script" uid="uid://b8rn1xmi5gtis" path="res://scripts/monsters/normal/fungal_tree.gd" id="1_6n75o"]
 [ext_resource type="Texture2D" uid="uid://btqxboiqknkuh" path="res://sprites/monsters/normal/fungal-tree-horror/spritesheets/awaken.png" id="1_plaak"]
 [ext_resource type="Texture2D" uid="uid://b6p82ytww6x07" path="res://sprites/monsters/normal/fungal-tree-horror/spritesheets/death.png" id="2_6n75o"]
+[ext_resource type="PackedScene" uid="uid://2lmew45evake" path="res://scenes/hud scene/mobile/damage_label.tscn" id="2_rwus1"]
+[ext_resource type="PackedScene" uid="uid://dyiti5r8b46i3" path="res://scenes/hud scene/mobile/health_bar.tscn" id="3_f614g"]
 [ext_resource type="Texture2D" uid="uid://7bd8f32nptsu" path="res://sprites/monsters/normal/fungal-tree-horror/spritesheets/hit.png" id="3_k5hpt"]
 [ext_resource type="Texture2D" uid="uid://c2c7jiouc7lg7" path="res://sprites/monsters/normal/fungal-tree-horror/spritesheets/idle-alert.png" id="4_rwus1"]
 [ext_resource type="Texture2D" uid="uid://untvfnrhdlym" path="res://sprites/monsters/normal/fungal-tree-horror/spritesheets/idle.png" id="5_f614g"]
@@ -5796,15 +5798,18 @@ animations = [{
 }]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_54quu"]
-radius = 30.0
+radius = 53.0
 
 [node name="fungal_tree" type="CharacterBody2D" unique_id=877324387]
 script = ExtResource("1_6n75o")
+damage_label_scene = ExtResource("2_rwus1")
+health_bar_scene = ExtResource("3_f614g")
 
 [node name="fungal_tree" type="AnimatedSprite2D" parent="." unique_id=441200196]
+scale = Vector2(1.5, 1.5)
 sprite_frames = SubResource("SpriteFrames_j4ec8")
 animation = &"fungal_tree_death_south_east"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=120709909]
-position = Vector2(0, 48)
+position = Vector2(0, 72)
 shape = SubResource("CircleShape2D_54quu")
